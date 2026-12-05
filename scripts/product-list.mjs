@@ -1,0 +1,45 @@
+#!/usr/bin/env node
+// Writes docs/product-list.md: the products bundled in the app and in the test sample,
+// with barcodes and FoodGrader's grade. Run with: npm run list
+import { readFileSync, writeFileSync } from 'node:fs';
+import { gradeFood } from '../js/grader.js';
+import { productFromOff } from '../js/off.js';
+import { SAMPLE_PAIRS, SAMPLE_PRODUCTS } from '../js/samples.js';
+
+const root = new URL('..', import.meta.url);
+const { products, retrieved } = JSON.parse(readFileSync(new URL('test/fixtures/off-sample.json', root), 'utf8'));
+const clean = (s) => String(s || '').replace(/\|/g, '/').replace(/\s+/g, ' ').trim();
+const row = (p) => {
+  const f = productFromOff(p);
+  const r = gradeFood(f);
+  return `| ${p.code} | ${clean(f.name) || '(no name)'} | ${clean(f.brand)} | ${r.grade ?? '? (bad data)'} |`;
+};
+const head = '| Barcode | Product | Brand | Grade |\n|---|---|---|---|';
+
+const sections = {
+  snacks: 'Snacks', 'breakfast-cereals': 'Breakfast cereals', beverages: 'Drinks', yogurts: 'Yogurts',
+};
+let md = `# Products FoodGrader knows about
+
+**The app is not limited to this list.** Every barcode is looked up live in
+[Open Food Facts](https://world.openfoodfacts.org), which has about 3 million products.
+This page lists only the products bundled with the app and the sample used for testing.
+Most are European, because that is where Open Food Facts has the most data.
+
+If your food isn't found, use **✏️ Enter the label by hand**: it works for any food.
+
+## Built into the app (work offline)
+
+${SAMPLE_PAIRS.map((pair) => `**${pair.label}**\n\n${head}\n${pair.codes.map((c) => row(SAMPLE_PRODUCTS[c])).join('\n')}`).join('\n\n')}
+
+## Test sample (${products.length} products, downloaded ${retrieved})
+
+Type any of these barcodes into the app to look it up live.
+`;
+for (const [key, title] of Object.entries(sections)) {
+  const list = products.filter((p) => p.sample_category === key)
+    .sort((a, b) => clean(a.product_name).localeCompare(clean(b.product_name)));
+  md += `\n### ${title} (${list.length})\n\n${head}\n${list.map(row).join('\n')}\n`;
+}
+writeFileSync(new URL('docs/product-list.md', root), md);
+console.log(`Wrote docs/product-list.md (${products.length} + ${Object.keys(SAMPLE_PRODUCTS).length} products)`);
