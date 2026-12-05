@@ -38,7 +38,8 @@ was → I added the placeholder example". If a result surprised you, say so; tha
   deliberate (the database guesses fiber that isn't on the label; FoodGrader won't).
 - **4** real entries refused for impossible data (e.g. 420 g sugar per 100 g).
 - Never more than one grade off, and **never more generous** than the official grade.
-- 29 unit tests including hand-calculated examples, and 14 automated browser tests
+- **141 / 142** US foods get the same grade from USDA's per-100 g data as from the printed label.
+- 40 unit tests including hand-calculated examples, and 18 automated browser tests
   (including code injection through a product name and a vandalised entry).
 
 ## Insights worth sharing
@@ -58,8 +59,11 @@ was → I added the placeholder example". If a result surprised you, say so; tha
    building 228 real test cases, is what made it trustworthy.
 4. **"Healthy" isn't one thing.** An athlete and someone watching blood pressure should get
    different answers about the same yogurt, so the goal picker became a core feature.
-5. **Data coverage is a product decision.** The open database is strongest for European
-   products, so typing in the label by hand had to be a first-class feature.
+5. **Data coverage is a product decision.** My roommate's snacks mostly weren't found: the open
+   database is strongest for European products. Adding the USDA's database as a backup, and
+   saving hand-typed labels as "My foods", fixed that. Even then, the two databases disagree
+   on some products (a Clif bar is a C in one and a D in the other), because different
+   people entered slightly different numbers.
 
 ## Demo checklist
 

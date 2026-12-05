@@ -49,6 +49,16 @@ Why "La gâche tranchée" (a sliced brioche) differs: its label lists no fiber. 
 fiber as zero, because missing data must never make a food look healthier. That one point
 pushes the score from 18 (D) to 19 (F).
 
+## US products (USDA FoodData Central)
+
+Nutri-Score has no official grades for US products, so the US check is different: each of
+142 real US branded foods (downloaded 2026-12-05) is graded twice — from USDA's
+per-100 g data, which the app uses, and from the per-serving numbers printed on the package,
+converted the way hand-entered labels are.
+
+- Same grade both ways: **141 / 142 (99.3%)**
+- Differs: Cascadian Farm Organic Fruit And Nut Family Size Granola (Cascadian Farm): D from per-100 g data, C from the label (scores 11 vs 10). Labels round each value, so a food right on a grade boundary can tip either way.
+
 ## Bugs this process found (and fixed)
 
 1. **Missing data looked healthy.** Powdered drinks (Nesquik, hot chocolate, chicory) store
@@ -65,5 +75,12 @@ pushes the score from 18 (D) to 19 (F).
    and sugar listed). Such entries get no grade, their name is hidden, and the app offers
    manual entry and a link to correct the entry. The checks then flagged 4 more bad
    entries in the sample that the official system had graded anyway.
-4. **Nuts/fats category.** These are scored on calories *from saturated fat*, so total calories
+4. **Half the barcode typed.** Cans print short codes like "0 496340 6"; typing the middle six
+   digits found a different, vandalised entry. The app now completes short codes.
+5. **US lookups failed at random.** USDA's servers intermittently rejected the first search
+   format with HTTP 400 (5 of 6 identical requests). Switching to a plain-word search
+   succeeded 15 of 15 times.
+6. **Soups and creamers graded as drinks.** USDA measures them in ml, which put them on the
+   much stricter drinks scale. Only real drinks count as drinks now.
+7. **Nuts/fats category.** These are scored on calories *from saturated fat*, so total calories
    must not be required for them.

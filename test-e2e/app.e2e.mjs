@@ -50,6 +50,26 @@ await page.route('https://world.openfoodfacts.org/**', (route) => {
   return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 1, product }) });
 });
 
+// Fake USDA FoodData Central.
+const usdaRequests = [];
+await page.route('https://api.nal.usda.gov/**', (route) => {
+  const url = new URL(route.request().url());
+  usdaRequests.push(url);
+  const q = url.searchParams.get('query') || '';
+  if (q.includes('0000000000062')) {
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ foods: [{
+      gtinUpc: '00000000000062', description: 'CHEESE CRACKERS', brandName: 'TESTCO', foodCategory: 'Snacks', servingSizeUnit: 'GRM',
+      foodNutrients: [
+        { nutrientNumber: '208', value: 500 }, { nutrientNumber: '269', value: 3 }, { nutrientNumber: '204', value: 25 },
+        { nutrientNumber: '606', value: 6 }, { nutrientNumber: '307', value: 900 }, { nutrientNumber: '203', value: 10 },
+        { nutrientNumber: '291', value: 3 },
+      ],
+    }] }) });
+  }
+  if (q.includes('0000000000079')) return route.fulfill({ status: 429, body: '{}' });
+  return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ foods: [] }) });
+});
+
 let passed = 0;
 async function step(name, fn) {
   try {
@@ -111,13 +131,51 @@ await step('unknown barcode shows a friendly error', async () => {
   await page.fill('#slot-b input[name=barcode]', '0000000000099');
   await page.click('#slot-b button[type=submit]');
   await page.waitForSelector('#slot-b .error:not([hidden])');
-  assert.match(await page.textContent('#slot-b .error'), /No product found/);
+  assert.match(await page.textContent('#slot-b .error'), /isn't in either food database/);
 });
 
 await step('product with no nutrition facts asks for manual entry', async () => {
   await page.fill('#slot-b input[name=barcode]', '0000000000031');
   await page.click('#slot-b button[type=submit]');
   await page.waitForFunction(() => document.querySelector('#slot-b .error')?.textContent.includes('by hand'));
+});
+
+await step('US product missing from Open Food Facts is found in USDA', async () => {
+  usdaRequests.length = 0;
+  await page.fill('#slot-b input[name=barcode]', '0000000000062');
+  await page.click('#slot-b button[type=submit]');
+  await page.waitForSelector('#slot-b .grade');
+  assert.equal(await page.textContent('#slot-b .food-name'), 'Cheese Crackers');
+  assert.match(await page.textContent('#slot-b .food-meta'), /USDA FoodData Central/);
+  assert.equal(usdaRequests[0].searchParams.get('api_key'), 'DEMO_KEY');
+  // 2092 kJ -> 6, sugar 3 -> 0, sat fat 6 -> 6, salt 2.25 g -> 11 = 23 => F
+  assert.equal(await page.textContent('#slot-b .grade'), 'F');
+});
+
+await step('USDA limit reached: tells the user how to fix it', async () => {
+  await page.click('#slot-b >> text=Change food');
+  await page.fill('#slot-b input[name=barcode]', '0000000000079');
+  await page.click('#slot-b button[type=submit]');
+  await page.waitForSelector('#slot-b .error:not([hidden])');
+  assert.match(await page.textContent('#slot-b .error'), /limit.*Settings/);
+});
+
+await step('a saved USDA key is used for lookups and stays on the device', async () => {
+  await page.click('#settings-open');
+  assert.match(await page.textContent('#usda-status'), /demo key/);
+  await page.fill('#settings-form [name=usdaKey]', 'my-test-key-1234');
+  await page.click('#settings-form button[value=save]');
+  usdaRequests.length = 0;
+  await page.fill('#slot-b input[name=barcode]', '0000000000062');
+  await page.click('#slot-b button[type=submit]');
+  await page.waitForSelector('#slot-b .grade');
+  assert.equal(usdaRequests[0].searchParams.get('api_key'), 'my-test-key-1234');
+  await page.click('#settings-open');
+  assert.match(await page.textContent('#usda-status'), /your own key \(…1234\)/);
+  await page.click('#clear-key');
+  assert.match(await page.textContent('#usda-status'), /demo key/);
+  await page.click('#settings-form button[value=cancel]');
+  await page.click('#slot-b >> text=Change food');
 });
 
 await step('product names are shown as text, never run as code', async () => {
@@ -199,8 +257,24 @@ await step('manual label entry converts per-serving values and grades', async ()
   await page.waitForSelector('#verdict:not([hidden])');
 });
 
+await step('hand-entered food is saved to My foods and survives a reload', async () => {
+  await page.reload();
+  await page.waitForSelector('#slot-a .my-foods:not([hidden])');
+  const options = await page.locator('#slot-a .my-foods option').allTextContents();
+  assert.ok(options.includes('Protein bar'), options.join(', '));
+  assert.ok(options.includes('Typo bar'), 'fixed typo version saved');
+  await page.selectOption('#slot-a .my-foods select', { label: 'Protein bar' });
+  await page.waitForSelector('#slot-a .grade');
+  assert.equal(await page.textContent('#slot-a .grade'), 'C');
+  await page.click('#settings-open');
+  await page.click('#clear-my-foods');
+  assert.match(await page.textContent('#my-foods-status'), /No saved foods/);
+  await page.click('#settings-form button[value=cancel]');
+  await page.click('#slot-a >> text=Change food');
+  assert.equal(await page.locator('#slot-a .my-foods:not([hidden])').count(), 0);
+});
+
 await step('manual form will not submit with required fields empty', async () => {
-  await page.click('#slot-b >> text=Change food');
   await page.click('#slot-b .manual-btn');
   await page.click('#manual-form button[value=ok]');
   assert.equal(await page.locator('#manual[open]').count(), 1);

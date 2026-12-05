@@ -5,11 +5,31 @@
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { agreement } from './agreement.mjs';
+import { gradeFood, fromServingLabel } from '../js/grader.js';
+import { productFromUsda } from '../js/usda.js';
 
 const root = new URL('..', import.meta.url);
 const fixture = JSON.parse(readFileSync(new URL('test/fixtures/off-sample.json', root), 'utf8'));
 const r = agreement(fixture.products);
 const pct = (a, b) => `${((100 * a) / b).toFixed(1)}%`;
+
+// US products (USDA): per-100 g data (what the app uses) vs. the printed per-serving label.
+const usda = JSON.parse(readFileSync(new URL('test/fixtures/usda-sample.json', root), 'utf8'));
+const us = { total: 0, agree: 0, diffs: [] };
+for (const food of usda.foods) {
+  const p = productFromUsda(food);
+  const app = gradeFood(p);
+  const v = (k) => food.label.nutrients[k]?.value;
+  const label = gradeFood(fromServingLabel({
+    name: food.description, servingGrams: food.label.servingSize, calories: v('calories'), fat: v('fat'),
+    saturatedFat: v('saturatedFat'), sodiumMg: v('sodium'), sugars: v('sugars'), fiber: v('fiber'),
+    protein: v('protein'), category: p.category, sweeteners: p.sweeteners, fruitVegPercent: '',
+  }));
+  if (!app.grade || !label.grade) continue;
+  us.total++;
+  if (app.grade === label.grade) us.agree++;
+  else us.diffs.push(`${p.name} (${p.brand}): ${app.grade} from per-100 g data, ${label.grade} from the label (scores ${app.score} vs ${label.score})`);
+}
 const letters = ['A', 'B', 'C', 'D', 'E'];
 
 const rows = letters.map((o) => `| **${o}** | ${letters.map((g) => r.confusion[o]?.[g] || '·').join(' | ')} |`);
@@ -58,6 +78,16 @@ Why "La gâche tranchée" (a sliced brioche) differs: its label lists no fiber. 
 fiber as zero, because missing data must never make a food look healthier. That one point
 pushes the score from 18 (D) to 19 (F).
 
+## US products (USDA FoodData Central)
+
+Nutri-Score has no official grades for US products, so the US check is different: each of
+${usda.foods.length} real US branded foods (downloaded ${usda.retrieved}) is graded twice — from USDA's
+per-100 g data, which the app uses, and from the per-serving numbers printed on the package,
+converted the way hand-entered labels are.
+
+- Same grade both ways: **${us.agree} / ${us.total} (${pct(us.agree, us.total)})**
+${us.diffs.map((d) => `- Differs: ${d}. Labels round each value, so a food right on a grade boundary can tip either way.`).join('\n')}
+
 ## Bugs this process found (and fixed)
 
 1. **Missing data looked healthy.** Powdered drinks (Nesquik, hot chocolate, chicory) store
@@ -74,7 +104,14 @@ pushes the score from 18 (D) to 19 (F).
    and sugar listed). Such entries get no grade, their name is hidden, and the app offers
    manual entry and a link to correct the entry. The checks then flagged 4 more bad
    entries in the sample that the official system had graded anyway.
-4. **Nuts/fats category.** These are scored on calories *from saturated fat*, so total calories
+4. **Half the barcode typed.** Cans print short codes like "0 496340 6"; typing the middle six
+   digits found a different, vandalised entry. The app now completes short codes.
+5. **US lookups failed at random.** USDA's servers intermittently rejected the first search
+   format with HTTP 400 (5 of 6 identical requests). Switching to a plain-word search
+   succeeded 15 of 15 times.
+6. **Soups and creamers graded as drinks.** USDA measures them in ml, which put them on the
+   much stricter drinks scale. Only real drinks count as drinks now.
+7. **Nuts/fats category.** These are scored on calories *from saturated fat*, so total calories
    must not be required for them.
 `;
 

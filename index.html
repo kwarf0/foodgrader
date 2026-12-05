@@ -38,7 +38,9 @@
   <footer>
     <p>Grades use the official <strong>Nutri-Score</strong> 2023 rules (A–E, shown here as A–F), adjusted for your goal.
       Product data from <a href="https://world.openfoodfacts.org" target="_blank" rel="noopener">Open Food Facts</a> (ODbL).</p>
+    <p>US products not in Open Food Facts are looked up in <a href="https://fdc.nal.usda.gov" target="_blank" rel="noopener">USDA FoodData Central</a>.</p>
     <p>FoodGrader is general information, not medical or diet advice.</p>
+    <p><button class="btn link" type="button" id="settings-open">⚙️ Settings</button></p>
   </footer>
 
   <!-- Slot template -->
@@ -52,6 +54,9 @@
       <button class="btn" type="submit">Look up</button>
     </form>
     <button class="btn link manual-btn" type="button">✏️ Enter the label by hand</button>
+    <label class="my-foods" hidden>📋 My foods
+      <select><option value="">Pick a food you entered before…</option></select>
+    </label>
     <p class="error" role="alert" hidden></p>
   </template>
 
@@ -85,6 +90,28 @@
       <div class="actions wide">
         <button class="btn" value="cancel" formnovalidate>Cancel</button>
         <button class="btn primary" value="ok">Grade it</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="settings">
+    <form method="dialog" id="settings-form" class="settings-form">
+      <h2>Settings</h2>
+      <h3>USDA key (US products)</h3>
+      <p class="hint" id="usda-status"></p>
+      <p class="hint">A free key lets you look up many more US foods.
+        <a id="signup-link" target="_blank" rel="noopener">Get one in a minute</a>, then paste it here.
+        It's saved only on this device.</p>
+      <label>Your api.data.gov key
+        <input name="usdaKey" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste key">
+      </label>
+      <button class="btn link" type="button" id="clear-key">Stop using my key</button>
+      <h3>My foods</h3>
+      <p class="hint" id="my-foods-status"></p>
+      <button class="btn link" type="button" id="clear-my-foods">Delete all my foods</button>
+      <div class="actions">
+        <button class="btn" value="cancel" formnovalidate>Close</button>
+        <button class="btn primary" value="save">Save</button>
       </div>
     </form>
   </dialog>

@@ -156,3 +156,15 @@ dialog::backdrop { background: rgb(0 0 0 / 0.5); }
 .manual-form details { display: grid; gap: 10px; }
 .manual-form details label { margin-top: 8px; }
 .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
+
+/* My foods + settings */
+.my-foods { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; color: var(--muted); }
+.my-foods[hidden] { display: none; }
+select { font: inherit; color: var(--ink); padding: 9px 10px; border: 1.5px solid var(--line); border-radius: 10px; background: #fff; }
+.settings-form { padding: 18px; display: flex; flex-direction: column; gap: 8px; }
+.settings-form h2 { margin: 0; font-size: 1.15rem; }
+.settings-form h3 { margin: 10px 0 0; font-size: 0.95rem; }
+.settings-form .hint { margin: 0; color: var(--muted); font-size: 0.9rem; overflow-wrap: anywhere; }
+.settings-form label { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; color: var(--muted); }
+.settings-form input { font: inherit; padding: 9px 10px; border: 1.5px solid var(--line); border-radius: 10px; }
+.settings-form a { color: var(--brand-2); }

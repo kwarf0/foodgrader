@@ -1,11 +1,12 @@
 # Products FoodGrader knows about
 
 **The app is not limited to this list.** Every barcode is looked up live in
-[Open Food Facts](https://world.openfoodfacts.org), which has about 3 million products.
+[Open Food Facts](https://world.openfoodfacts.org) (about 3 million products worldwide) and,
+if it isn't there, in [USDA FoodData Central](https://fdc.nal.usda.gov) (about 450,000 US brands).
 This page lists only the products bundled with the app and the sample used for testing.
-Most are European, because that is where Open Food Facts has the most data.
 
-If your food isn't found, use **✏️ Enter the label by hand**: it works for any food.
+If your food isn't found, use **✏️ Enter the label by hand**: it works for any food and is
+saved to **📋 My foods** on your phone.
 
 ## Built into the app (work offline)
 

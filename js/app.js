@@ -1,6 +1,37 @@
 import { GOALS, gradeFood, compareFoods, fromServingLabel } from './grader.js';
 import { fetchProduct, productFromOff, normalizeBarcode } from './off.js';
 import { SAMPLE_PAIRS, SAMPLE_PRODUCTS } from './samples.js';
+import { fetchUsda, productFromUsda, UsdaLimitError, DEMO_KEY, KEY_SIGNUP_URL } from './usda.js';
+
+// ------------------------------------------------- saved on this device ----
+// Nothing here ever leaves the phone: no server, no account.
+const store = {
+  get usdaKey() { return localStorage.getItem('foodgrader-usda-key') || ''; },
+  set usdaKey(v) { if (v) localStorage.setItem('foodgrader-usda-key', v); else localStorage.removeItem('foodgrader-usda-key'); },
+  get myFoods() {
+    try { return JSON.parse(localStorage.getItem('foodgrader-my-foods')) || []; } catch { return []; }
+  },
+  set myFoods(list) { localStorage.setItem('foodgrader-my-foods', JSON.stringify(list)); },
+};
+
+function saveMyFood(label) {
+  const name = String(label.name || '').trim();
+  if (!name) return;
+  const list = store.myFoods.filter((f) => f.name.trim().toLowerCase() !== name.toLowerCase());
+  list.unshift({ ...label, name });
+  store.myFoods = list.slice(0, 50);
+}
+
+function inputFromLabel(data) {
+  return fromServingLabel({
+    ...data,
+    category: data.isDrink ? 'beverage' : 'food',
+    sweeteners: Boolean(data.sweeteners),
+    fruitVegPercent: data.fruitVegPercent === '' || data.fruitVegPercent == null ? null : Number(data.fruitVegPercent),
+  });
+}
+
+const SOURCE_NAMES = { off: 'Open Food Facts', usda: 'USDA FoodData Central', manual: 'Entered by hand' };
 
 const state = {
   goal: localStorage.getItem('foodgrader-goal') in GOALS ? localStorage.getItem('foodgrader-goal') : 'general',
@@ -63,13 +94,13 @@ function renderUngradable(slotEl, key, result) {
       el('div', { class: 'grade none', role: 'img', 'aria-label': 'No grade' }, '?'),
       el('div', {},
         el('p', { class: 'food-name' }, title),
-        el('p', { class: 'food-meta' }, fromDb ? 'Open Food Facts' : 'Entered by hand'))),
+        el('p', { class: 'food-meta' }, SOURCE_NAMES[state.slots[key].source]))),
     el('div', { class: 'warn problem' },
       el('strong', {}, heading),
       el('ul', {}, details.map((d) => el('li', {}, d)))),
     el('button', { class: 'btn primary', type: 'button', onclick: () => openManual(key) },
       fromDb ? '✏️ Enter the label by hand' : '✏️ Fix what I typed'),
-    fromDb && food.code
+    state.slots[key].source === 'off' && food.code
       ? el('a', { class: 'btn link', href: `https://world.openfoodfacts.org/product/${encodeURIComponent(food.code)}`,
         target: '_blank', rel: 'noopener' }, 'Fix this entry on Open Food Facts ↗')
       : null,
@@ -105,7 +136,7 @@ function renderGraded(slotEl, key, result) {
         el('p', { class: 'food-name' }, food.name),
         el('p', { class: 'food-meta' },
           food.brand ? `${food.brand} · ` : '',
-          source === 'manual' ? 'Entered by hand' : 'Open Food Facts',
+          SOURCE_NAMES[source],
           result.nutriScoreGrade ? ` · Nutri-Score ${result.nutriScoreGrade}` : ''))),
     bars,
     el('p', { class: 'food-meta' }, `Values ${per}. Red bars cost points, green bars earn them.`),
@@ -125,6 +156,20 @@ function renderEmpty(slotEl, key) {
     lookup(key, new FormData(e.target).get('barcode'));
   };
   $('.manual-btn', frag).onclick = () => openManual(key);
+  const picker = $('.my-foods', frag);
+  const myFoods = store.myFoods;
+  if (myFoods.length) {
+    picker.hidden = false;
+    const select = $('select', picker);
+    select.append(...myFoods.map((f, i) => el('option', { value: String(i) }, f.name)));
+    select.onchange = () => {
+      const label = myFoods[Number(select.value)];
+      if (!label) return;
+      state.errors[key] = '';
+      state.slots[key] = { input: inputFromLabel(label), source: 'manual', label };
+      render();
+    };
+  }
   const err = $('.error', frag);
   if (state.errors[key]) { err.textContent = state.errors[key]; err.hidden = false; }
   slotEl.replaceChildren(frag);
@@ -193,12 +238,43 @@ async function lookup(key, barcode) {
   }
   state.slots[key] = { loading: code };
   render();
+
+  // 1. Open Food Facts (worldwide, crowd-edited).
+  let offInput = null;
+  let offError = null;
   try {
-    const product = await fetchProduct(code);
-    state.slots[key] = { input: productFromOff(product), source: 'off' };
+    offInput = productFromOff(await fetchProduct(code));
+    if (gradeFood(offInput).grade) {
+      state.slots[key] = { input: offInput, source: 'off' };
+      return render();
+    }
   } catch (err) {
+    offError = err;
+  }
+
+  // 2. Not there, or its data is missing/broken: try USDA (US brands, from the manufacturers).
+  let usdaError = null;
+  try {
+    const food = await fetchUsda(code, store.usdaKey || DEMO_KEY);
+    if (food) {
+      const input = productFromUsda(food);
+      if (gradeFood(input).grade || !offInput) {
+        state.slots[key] = { input, source: 'usda' };
+        return render();
+      }
+    }
+  } catch (err) {
+    usdaError = err;
+  }
+
+  if (offInput) { // show what's wrong with the Open Food Facts entry
+    state.slots[key] = { input: offInput, source: 'off' };
+  } else {
     state.slots[key] = null;
-    state.errors[key] = err.message;
+    const offline = /internet/.test(offError?.message || '') && /internet/.test(usdaError?.message || '');
+    if (offline) state.errors[key] = offError.message;
+    else if (usdaError instanceof UsdaLimitError) state.errors[key] = `Not in Open Food Facts. ${usdaError.message}`;
+    else state.errors[key] = `Barcode ${code} isn't in either food database. Enter the label by hand — it works for any food, and it's saved to My foods.`;
   }
   render();
 }
@@ -226,14 +302,10 @@ function setupManual() {
     if (dialog.returnValue !== 'ok') return;
     const data = Object.fromEntries(new FormData($('#manual-form')));
     try {
-      const input = fromServingLabel({
-        ...data,
-        category: data.isDrink ? 'beverage' : 'food',
-        sweeteners: Boolean(data.sweeteners),
-        fruitVegPercent: data.fruitVegPercent === '' ? null : Number(data.fruitVegPercent),
-      });
+      const input = inputFromLabel(data);
       state.errors[manualKey] = '';
       state.slots[manualKey] = { input, source: 'manual', label: data };
+      if (gradeFood(input).grade) saveMyFood(data); // only keep labels that make sense
     } catch (err) {
       state.errors[manualKey] = err.message;
     }
@@ -282,6 +354,35 @@ function setupSamples() {
   }, pair.label)));
 }
 
+function renderSettings() {
+  const key = store.usdaKey;
+  $('#usda-status').textContent = key
+    ? `Using your own key (…${key.slice(-4)}).`
+    : 'Using the shared demo key: only a few US lookups per hour per network.';
+  const n = store.myFoods.length;
+  $('#my-foods-status').textContent = n ? `${n} saved food${n === 1 ? '' : 's'}: ${store.myFoods.map((f) => f.name).join(', ')}` : 'No saved foods yet.';
+  $('#clear-my-foods').hidden = n === 0;
+}
+
+function setupSettings() {
+  const dialog = $('#settings');
+  const form = $('#settings-form');
+  $('#settings-open').onclick = () => {
+    form.elements.usdaKey.value = '';
+    renderSettings();
+    dialog.showModal();
+  };
+  $('#signup-link').href = KEY_SIGNUP_URL;
+  $('#clear-key').onclick = () => { store.usdaKey = ''; renderSettings(); };
+  $('#clear-my-foods').onclick = () => { store.myFoods = []; renderSettings(); render(); };
+  dialog.addEventListener('close', () => {
+    if (dialog.returnValue !== 'save') return;
+    const key = form.elements.usdaKey.value.trim();
+    if (key) store.usdaKey = key; // no re-render: it would wipe a barcode being typed
+  });
+}
+
 setupManual();
+setupSettings();
 setupSamples();
 render();
