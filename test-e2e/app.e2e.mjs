@@ -75,7 +75,15 @@ await page.route('https://api.nal.usda.gov/**', (route) => {
       ],
     }] }) });
   }
-  if (q.includes('0000000000079')) return route.fulfill({ status: 429, body: '{}' });
+  if (q.includes('0000000000079') || q === 'limit test') return route.fulfill({ status: 429, body: '{}' });
+  if (q === 'cheese crackers') { // name search: two submissions of one product, plus another
+    const sub = (fdcId, date) => ({ fdcId, gtinUpc: '00000000000062', description: 'CHEESE CRACKERS, 12 OZ',
+      brandName: 'TESTCO', servingSize: 30, servingSizeUnit: 'GRM', householdServingFullText: '27 crackers', publishedDate: date });
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ foods: [
+      sub(61, '2020-01-01'), sub(62, '2024-01-01'),
+      { fdcId: 70, description: 'CHEESE CRACKERS REDUCED FAT', brandName: 'TESTCO', servingSize: 30, servingSizeUnit: 'GRM' },
+    ] }) });
+  }
   return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ foods: [] }) });
 });
 
@@ -95,7 +103,7 @@ await page.goto(base);
 
 await step('page loads with goal chips and two empty slots', async () => {
   assert.equal(await page.locator('.chip').count(), 5);
-  assert.equal(await page.locator('.barcode-form').count(), 2);
+  assert.equal(await page.locator('.search-form').count(), 2);
   assert.equal(await page.locator('#verdict').isHidden(), true);
 });
 
@@ -140,7 +148,7 @@ await step('changing the goal re-grades instantly and is remembered', async () =
 });
 
 await step('barcode lookup grades a product from the database', async () => {
-  await page.fill('#slot-a input[name=barcode]', '0000000000017');
+  await page.fill('#slot-a input[name=q]', '0000000000017');
   await page.click('#slot-a button[type=submit]');
   await page.waitForSelector('#slot-a .grade');
   assert.equal(await page.textContent('#slot-a .food-name'), 'Acme Test Crackers'); // brand added
@@ -161,7 +169,7 @@ await step("\"Doesn't match your package?\" pre-fills the form, and the fix stic
   assert.match(await page.textContent('#slot-a'), /9 g/);
   // Look the same barcode up again: your label wins over the database.
   await page.click('#slot-a >> text=Change food');
-  await page.fill('#slot-a input[name=barcode]', '0000000000017');
+  await page.fill('#slot-a input[name=q]', '0000000000017');
   await page.click('#slot-a button[type=submit]');
   await page.waitForSelector('#slot-a .grade');
   assert.match(await page.textContent('#slot-a .food-meta'), /Your corrected label/);
@@ -169,21 +177,59 @@ await step("\"Doesn't match your package?\" pre-fills the form, and the fix stic
 });
 
 await step('unknown barcode shows a friendly error', async () => {
-  await page.fill('#slot-b input[name=barcode]', '0000000000099');
+  await page.fill('#slot-b input[name=q]', '0000000000099');
   await page.click('#slot-b button[type=submit]');
   await page.waitForSelector('#slot-b .error:not([hidden])');
   assert.match(await page.textContent('#slot-b .error'), /isn't in either food database/);
 });
 
 await step('product with no nutrition facts asks for manual entry', async () => {
-  await page.fill('#slot-b input[name=barcode]', '0000000000031');
+  await page.fill('#slot-b input[name=q]', '0000000000031');
   await page.click('#slot-b button[type=submit]');
   await page.waitForFunction(() => document.querySelector('#slot-b .error')?.textContent.includes('by hand'));
 });
 
+await step('name search: built-in products show instantly, even offline', async () => {
+  await page.fill('#slot-b input[name=q]', 'cola');
+  await page.click('#slot-b button[type=submit]');
+  await page.waitForSelector('#slot-b .result');
+  const names = await page.locator('#slot-b .result strong').allTextContents();
+  assert.deepEqual(names, ['Coca-Cola Can', 'Diet Coke Fridge Pack Cans']);
+  assert.match(await page.textContent('#slot-b .results'), /Built-in/);
+  await page.click('#slot-b .result >> text=Diet Coke');
+  await page.waitForSelector('#slot-b .grade');
+  assert.equal(await page.textContent('#slot-b .grade'), 'C');
+  await page.click('#slot-b >> text=Change food');
+});
+
+await step('name search: USDA results are merged, then graded from the label', async () => {
+  await page.fill('#slot-b input[name=q]', 'cheese crackers');
+  await page.click('#slot-b button[type=submit]');
+  await page.waitForFunction(() => document.querySelectorAll('#slot-b .result').length === 2);
+  const names = await page.locator('#slot-b .result strong').allTextContents();
+  assert.deepEqual(names, ['Cheese Crackers', 'Cheese Crackers Reduced Fat']); // 2 submissions merged
+  assert.match(await page.textContent('#slot-b .result'), /Testco · 27 crackers · USDA/);
+  await page.click('#slot-b .result >> nth=0');
+  await page.waitForSelector('#slot-b .grade');
+  assert.equal(await page.textContent('#slot-b .food-name'), 'Cheese Crackers');
+  assert.equal(await page.textContent('#slot-b .grade'), 'F');
+  assert.ok(usdaRequests.some((u) => u.pathname === '/fdc/v1/food/62'), 'newest submission (62) is used');
+  await page.click('#slot-b >> text=Change food');
+});
+
+await step('name search: limit reached explains the fix; nothing found says so', async () => {
+  await page.fill('#slot-b input[name=q]', 'limit test');
+  await page.click('#slot-b button[type=submit]');
+  await page.waitForFunction(() => document.querySelector('#slot-b .search-status')?.textContent.includes('Settings'));
+  await page.fill('#slot-b input[name=q]', 'zzqx nothing');
+  await page.click('#slot-b button[type=submit]');
+  await page.waitForFunction(() => document.querySelector('#slot-b .search-status')?.textContent.includes('No foods found'));
+  await page.fill('#slot-b input[name=q]', '');
+});
+
 await step('US product missing from Open Food Facts is found in USDA', async () => {
   usdaRequests.length = 0;
-  await page.fill('#slot-b input[name=barcode]', '0000000000062');
+  await page.fill('#slot-b input[name=q]', '0000000000062');
   await page.click('#slot-b button[type=submit]');
   await page.waitForSelector('#slot-b .grade');
   assert.equal(await page.textContent('#slot-b .food-name'), 'Cheese Crackers');
@@ -195,7 +241,7 @@ await step('US product missing from Open Food Facts is found in USDA', async () 
 
 await step('USDA limit reached: tells the user how to fix it', async () => {
   await page.click('#slot-b >> text=Change food');
-  await page.fill('#slot-b input[name=barcode]', '0000000000079');
+  await page.fill('#slot-b input[name=q]', '0000000000079');
   await page.click('#slot-b button[type=submit]');
   await page.waitForSelector('#slot-b .error:not([hidden])');
   assert.match(await page.textContent('#slot-b .error'), /limit.*Settings/);
@@ -207,7 +253,7 @@ await step('a saved USDA key is used for lookups and stays on the device', async
   await page.fill('#settings-form [name=usdaKey]', 'my-test-key-1234');
   await page.click('#settings-form button[value=save]');
   usdaRequests.length = 0;
-  await page.fill('#slot-b input[name=barcode]', '0000000000062');
+  await page.fill('#slot-b input[name=q]', '0000000000062');
   await page.click('#slot-b button[type=submit]');
   await page.waitForSelector('#slot-b .grade');
   assert.equal(usdaRequests[0].searchParams.get('api_key'), 'my-test-key-1234');
@@ -220,7 +266,7 @@ await step('a saved USDA key is used for lookups and stays on the device', async
 });
 
 await step('product names are shown as text, never run as code', async () => {
-  await page.fill('#slot-b input[name=barcode]', '0000000000024');
+  await page.fill('#slot-b input[name=q]', '0000000000024');
   await page.click('#slot-b button[type=submit]');
   await page.waitForSelector('#slot-b .grade');
   assert.match(await page.textContent('#slot-b .food-name'), /<img src=x/);
@@ -229,7 +275,7 @@ await step('product names are shown as text, never run as code', async () => {
 
 await step('vandalized entry: no grade, rude name hidden, ways to fix offered', async () => {
   await page.click('#slot-b >> text=Change food');
-  await page.fill('#slot-b input[name=barcode]', '0000000000048');
+  await page.fill('#slot-b input[name=q]', '0000000000048');
   await page.click('#slot-b button[type=submit]');
   await page.waitForSelector('#slot-b .grade');
   assert.equal(await page.textContent('#slot-b .grade'), '?');
@@ -243,7 +289,7 @@ await step('vandalized entry: no grade, rude name hidden, ways to fix offered', 
 
 await step('believable-but-wrong entry (salty Coke) is caught too', async () => {
   await page.click('#slot-b >> text=Change food');
-  await page.fill('#slot-b input[name=barcode]', '0000000000055');
+  await page.fill('#slot-b input[name=q]', '0000000000055');
   await page.click('#slot-b button[type=submit]');
   await page.waitForSelector('#slot-b .grade');
   assert.equal(await page.textContent('#slot-b .grade'), '?');

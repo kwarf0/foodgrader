@@ -132,3 +132,65 @@ test('fetchUsda: not found, rate limit and bad key', async () => {
   await assert.rejects(fetchUsda('012345678905', 'k', reply(403, {})), /key/);
   await assert.rejects(fetchUsda('012345678905', 'k', async () => { throw new TypeError('offline'); }), /internet/);
 });
+
+test('product names are cleaned of sizes, pack counts and repeated flavors', async () => {
+  const { cleanName, titleCase } = await import('../js/usda.js');
+  const clean = (s) => cleanName(titleCase(s));
+  assert.equal(clean('.75OZ DORITOS NACHO'), 'Doritos Nacho');
+  assert.equal(clean('DORITOS, TORTILLA CHIPS, NACHO CHEESE, NACHO CHEES'), 'Doritos, Tortilla Chips, Nacho Cheese');
+  assert.equal(clean('RED BULL ENERGY DRINK, 8.4 FL OZ, 6 COUNT'), 'Red Bull Energy Drink');
+  assert.equal(clean("KELLOGG'S FROOT LOOPS CEREAL .75OZ"), "Kellogg's Froot Loops Cereal");
+  assert.equal(clean('TORTILLA CHIPS1.125 OUNCE PLASTIC BAG'), 'Tortilla Chips');
+  assert.equal(clean('V8 100% JUICE'), 'V8 100% Juice'); // numbers that aren't sizes stay
+  assert.equal(clean('7 UP'), '7 Up');
+  assert.equal(clean('DORITOS COOL RANCH 8Z'), 'Doritos Cool Ranch');
+  assert.equal(productFromUsda({ description: 'X', householdServingFullText: 'None' }).servingText, null);
+});
+
+test('searchUsda merges multi-packs, keeps different sizes, puts US products first', async () => {
+  const { searchUsda } = await import('../js/usda.js');
+  const can = (fdcId, size, extra = {}) => ({
+    fdcId, gtinUpc: String(fdcId), brandName: 'RED BULL', servingSize: size, servingSizeUnit: 'MLT',
+    description: `RED BULL ENERGY DRINK, ${size === 250 ? '8.4' : '12'} FL OZ, 4 COUNT`, publishedDate: '2023-01-01', ...extra,
+  });
+  const foods = [
+    can(1, 355, { marketCountry: 'Canada' }), can(2, 250), can(3, 250, { publishedDate: '2024-01-01', description: 'RED BULL ENERGY DRINK, 8.4 FL OZ, 24 COUNT' }),
+    can(4, 355, { householdServingFullText: '1 Can (12 fl oz/355 mL)' }),
+  ];
+  let url;
+  const results = await searchUsda('red bull', 'k', async (u) => { url = new URL(u); return { status: 200, ok: true, json: async () => ({ foods }) }; });
+  assert.equal(url.searchParams.get('query'), 'red bull');
+  assert.equal(url.searchParams.get('requireAllWords'), 'true');
+  // 2+3 merge (newest kept); 1+4 are the same 12 oz can: the US one (4) is kept.
+  assert.deepEqual(results.map((r) => r.fdcId), [4, 3]);
+  assert.equal(results[1].name, 'Red Bull Energy Drink');
+  assert.equal(results[1].serving, '8.5 fl oz');
+  assert.equal(results[0].serving, '1 Can (12 fl oz/355 mL)');
+  // A foreign product with no US version stays, after the US ones.
+  const withImport = await searchUsda('red bull', 'k', async () => ({ status: 200, ok: true, json: async () => ({
+    foods: [can(9, 330, { marketCountry: 'New Zealand' }), can(2, 250)] }) }));
+  assert.deepEqual(withImport.map((r) => r.fdcId), [2, 9]);
+  assert.deepEqual(await searchUsda('a', 'k', () => { throw new Error('should not be called'); }), []);
+});
+
+test('missing saturated fat counts as all of the fat (never flatters)', () => {
+  // A US Red Bull label: "Not a significant source of saturated fat", total fat 0 g.
+  const redBull = gradeFood({ category: 'beverage', energyKj: 184, sugars: 10.4, fat: 0, salt: 0.105, proteins: 0 });
+  assert.equal(redBull.grade, 'F');
+  assert.equal(redBull.food.saturatedFat, 0);
+  const bar = gradeFood({ energyKj: 1800, sugars: 20, fat: 9, salt: 0.3, proteins: 5 });
+  assert.equal(bar.food.saturatedFat, 9);
+  assert.ok(bar.warnings.some((w) => w.includes('counted as saturated')));
+  // Without total fat either, there's nothing to go on: no grade.
+  assert.equal(gradeFood({ energyKj: 1800, sugars: 20, salt: 0.3 }).grade, null);
+});
+
+test('searchUsda ranks products named after the search above ingredient-only matches', async () => {
+  const { searchUsda } = await import('../js/usda.js');
+  const foods = [
+    { fdcId: 1, description: 'ROASTED RED PEPPER PINWHEEL SNACK', brandName: 'FRESH MIX', servingSize: 100, servingSizeUnit: 'GRM' },
+    { fdcId: 2, description: 'ENERGY DRINK', brandName: 'RED BULL', servingSize: 250, servingSizeUnit: 'MLT' },
+  ];
+  const results = await searchUsda('red bull', 'k', async () => ({ status: 200, ok: true, json: async () => ({ foods }) }));
+  assert.deepEqual(results.map((r) => r.fdcId), [2, 1]);
+});

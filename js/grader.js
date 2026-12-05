@@ -128,6 +128,12 @@ export function normalize(input) {
     servingGrams: num(input.servingGrams),
     servingText: input.servingText || null,
   };
+  // US labels leave saturated fat off when there is none ("not a significant source").
+  // It can't be more than total fat, so assume the worst case: all of the fat.
+  if (food.saturatedFat == null && food.fat != null) {
+    food.saturatedFat = food.fat;
+    if (food.fat > 0) warnings.push('Saturated fat not listed, so all the fat is counted as saturated.');
+  }
   // Safety rule: missing data may only make a grade WORSE, never better.
   // A missing "bad" nutrient would count as 0 and flatter the food, so we
   // refuse to grade. A missing "good" nutrient just earns no bonus points.

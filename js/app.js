@@ -1,7 +1,7 @@
 import { GOALS, gradeFood, compareFoods, fromServingLabel } from './grader.js';
 import { fetchProduct, productFromOff, normalizeBarcode } from './off.js';
 import { SAMPLE_PAIRS, SAMPLE_PRODUCTS } from './samples.js';
-import { fetchUsda, productFromUsda, UsdaLimitError, DEMO_KEY, KEY_SIGNUP_URL } from './usda.js';
+import { fetchUsda, fetchUsdaFood, searchUsda, productFromUsda, UsdaLimitError, DEMO_KEY, KEY_SIGNUP_URL } from './usda.js';
 import { servingBasis, usAmount } from './units.js';
 
 // ------------------------------------------------- saved on this device ----
@@ -67,6 +67,9 @@ const state = {
   goal: localStorage.getItem('foodgrader-goal') in GOALS ? localStorage.getItem('foodgrader-goal') : 'general',
   slots: { a: null, b: null }, // each: { input, source } | { loading } | null
   errors: { a: '', b: '' },
+  // Name search per slot: { query, loading, results: [...], error }; drafts keep half-typed text.
+  search: { a: null, b: null },
+  drafts: { a: '', b: '' },
 };
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -175,10 +178,14 @@ function renderEmpty(slotEl, key) {
   const scanBtn = $('.scan-btn', frag);
   if ('BarcodeDetector' in window && navigator.mediaDevices?.getUserMedia) scanBtn.onclick = () => scan(key);
   else scanBtn.remove(); // e.g. iPhone Safari: type the number instead
-  $('.barcode-form', frag).onsubmit = (e) => {
+  const input = $('input[name=q]', frag);
+  input.value = state.drafts[key];
+  input.oninput = () => { state.drafts[key] = input.value; };
+  $('.search-form', frag).onsubmit = (e) => {
     e.preventDefault();
-    lookup(key, new FormData(e.target).get('barcode'));
+    handleQuery(key, input.value);
   };
+  renderSearch(frag, key);
   $('.manual-btn', frag).onclick = () => openManual(key);
   const picker = $('.my-foods', frag);
   const myFoods = store.myFoods;
@@ -197,6 +204,104 @@ function renderEmpty(slotEl, key) {
   const err = $('.error', frag);
   if (state.errors[key]) { err.textContent = state.errors[key]; err.hidden = false; }
   slotEl.replaceChildren(frag);
+}
+
+// --------------------------------------------------------------- search ----
+const SEARCH_TAGS = { mine: 'My foods', sample: 'Built-in', usda: 'USDA' };
+
+function renderSearch(frag, key) {
+  const search = state.search[key];
+  if (!search) return;
+  const status = $('.search-status', frag);
+  const list = $('.results', frag);
+  if (search.loading) {
+    status.hidden = false;
+    status.textContent = `Searching for "${search.query}"…`;
+  } else if (!search.results.length) {
+    status.hidden = false;
+    status.textContent = search.error || `No foods found for "${search.query}". Try fewer words, or enter the label by hand.`;
+  } else if (search.error) {
+    status.hidden = false;
+    status.textContent = search.error;
+  }
+  if (!search.results.length) return;
+  list.hidden = false;
+  list.append(...search.results.map((r) => el('li', {},
+    el('button', { class: 'result', type: 'button', onclick: () => pickResult(key, r) },
+      el('strong', {}, r.name),
+      el('span', {}, [r.brand, r.serving].filter(Boolean).join(' · '), r.brand || r.serving ? ' · ' : '',
+        el('span', { class: 'tag' }, SEARCH_TAGS[r.kind]))))));
+}
+
+const matchesWords = (text, query) => {
+  const hay = String(text || '').toLowerCase();
+  return query.toLowerCase().split(/\s+/).filter(Boolean).every((w) => hay.includes(w));
+};
+
+let searchToken = 0;
+async function handleQuery(key, raw) {
+  const query = String(raw || '').trim();
+  state.errors[key] = '';
+  // Only digits (and spaces/dashes)? It's a barcode.
+  if (/^[\d\s-]+$/.test(query) && query.replace(/\D/g, '').length >= 6) {
+    state.search[key] = null;
+    state.drafts[key] = '';
+    return lookup(key, query);
+  }
+  if (query.length < 2) return;
+  const token = ++searchToken;
+  // Instant, offline matches first: your saved labels, then the built-in products.
+  const local = [
+    ...store.myFoods.filter((f) => matchesWords(f.name, query))
+      .map((label) => ({ kind: 'mine', name: label.name, label })),
+    ...Object.entries(SAMPLE_PRODUCTS).map(([code, s]) => ({ code, food: productFromUsda(s.product) }))
+      .filter(({ food }) => matchesWords(`${food.brand} ${food.name}`, query))
+      .map(({ code, food }) => ({ kind: 'sample', name: food.name, brand: food.brand, code })),
+  ];
+  state.search[key] = { query, loading: true, results: local, error: '' };
+  render();
+  let found = [];
+  let error = '';
+  try {
+    found = (await searchUsda(query, store.usdaKey || DEMO_KEY)).map((r) => ({ kind: 'usda', ...r }));
+  } catch (err) {
+    error = err.message;
+  }
+  if (token !== searchToken || state.search[key]?.query !== query) return; // a newer search took over
+  const seen = new Set(local.map((r) => `${r.name}|${r.brand || ''}`.toLowerCase()));
+  state.search[key] = {
+    query, loading: false, error,
+    results: [...local, ...found.filter((r) => !seen.has(`${r.name}|${r.brand || ''}`.toLowerCase()))],
+  };
+  render();
+}
+
+async function pickResult(key, result) {
+  state.search[key] = null;
+  state.drafts[key] = '';
+  state.errors[key] = '';
+  if (result.kind === 'mine') {
+    state.slots[key] = { input: inputFromLabel(result.label), source: 'manual', label: result.label };
+    return render();
+  }
+  if (result.kind === 'sample') return lookup(key, result.code);
+  const mine = result.gtinUpc && store.myFoods.find((f) => f.code && bareCode(f.code) === bareCode(result.gtinUpc));
+  if (mine) { // you corrected this product before
+    state.slots[key] = { input: inputFromLabel(mine), source: 'manual', label: mine };
+    return render();
+  }
+  state.slots[key] = { loading: result.name };
+  render();
+  try {
+    const food = await fetchUsdaFood(result.fdcId, store.usdaKey || DEMO_KEY);
+    // The search result's name/brand/barcode fill any gaps in the full record.
+    const base = { description: result.name, brandName: result.brand, gtinUpc: result.gtinUpc };
+    state.slots[key] = { input: productFromUsda({ ...base, ...food }), source: 'usda' };
+  } catch (err) {
+    state.slots[key] = null;
+    state.errors[key] = err.message;
+  }
+  render();
 }
 
 function renderSlot(key, result, isWinner) {

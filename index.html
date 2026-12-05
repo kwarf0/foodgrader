@@ -48,12 +48,14 @@
   <template id="slot-empty">
     <h2 class="slot-title"></h2>
     <button class="btn primary scan-btn" type="button">📷 Scan barcode</button>
-    <form class="barcode-form">
-      <label>Or type the barcode number
-        <input name="barcode" inputmode="numeric" autocomplete="off" placeholder="e.g. 049000006346" pattern="[0-9 ]{6,20}" required>
+    <form class="search-form" role="search">
+      <label>Search foods, or type a barcode
+        <input name="q" type="search" autocomplete="off" enterkeyhint="search" placeholder="e.g. Cheerios or 049000006346" required>
       </label>
-      <button class="btn" type="submit">Look up</button>
+      <button class="btn" type="submit">Search</button>
     </form>
+    <p class="loading search-status" hidden></p>
+    <ul class="results" hidden></ul>
     <button class="btn link manual-btn" type="button">✏️ Enter the label by hand</button>
     <label class="my-foods" hidden>📋 My foods
       <select><option value="">Pick a food you entered before…</option></select>

@@ -89,12 +89,25 @@ h2 { font-size: 1rem; margin: 0 0 8px; }
 .btn.link { border: none; background: none; color: var(--brand-2); text-decoration: underline; padding: 4px 0; text-align: left; }
 .btn:focus-visible, .chip:focus-visible { outline: 3px solid #f2b705; outline-offset: 2px; }
 
-.barcode-form { display: flex; gap: 8px; align-items: flex-end; }
-.barcode-form label { flex: 1; font-size: 0.85rem; color: var(--muted); display: flex; flex-direction: column; gap: 4px; }
+.search-form { display: flex; gap: 8px; align-items: flex-end; }
+.search-form label { flex: 1; font-size: 0.85rem; color: var(--muted); display: flex; flex-direction: column; gap: 4px; }
 input[type="number"], input:not([type]), input[inputmode] {
   font: inherit; color: var(--ink);
   padding: 9px 10px; border: 1.5px solid var(--line); border-radius: 10px; width: 100%; background: #fff;
 }
+input[type="search"] {
+  font: inherit; color: var(--ink);
+  padding: 9px 10px; border: 1.5px solid var(--line); border-radius: 10px; width: 100%; background: #fff;
+}
+.results { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 360px; overflow-y: auto; }
+.result {
+  width: 100%; text-align: left; font: inherit; color: var(--ink); cursor: pointer;
+  background: #fff; border: 1.5px solid var(--line); border-radius: 12px; padding: 8px 12px;
+}
+.result:hover, .result:focus-visible { border-color: var(--brand-2); }
+.result strong { display: block; font-size: 0.95rem; }
+.result span { color: var(--muted); font-size: 0.8rem; }
+.result .tag { color: var(--brand-2); font-weight: 600; }
 .error { color: #b42318; margin: 0; font-size: 0.9rem; }
 .loading { color: var(--muted); }
 

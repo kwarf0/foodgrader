@@ -6,7 +6,7 @@
 |---|---|---|
 | 0:00–0:30 | **Hook.** Hold up two snacks from the vending machine. | "Quick vote: which one is healthier? Hands up for the left… right…" |
 | 0:30–0:50 | **Problem.** | "Nutrition labels have 15 numbers in tiny print. Nobody does that math at a vending machine. My roommate wanted an app that does it for you." |
-| 0:50–2:20 | **Live demo** on your phone, mirrored to the screen. | Scan/type both snacks → grades → verdict. Switch goal to *More protein* and show the answer can change. Then tap **Granola bar vs chips**: "The 'healthy' granola bar wins… with a D." |
+| 0:50–2:20 | **Live demo** on your phone, mirrored to the screen. | Search or scan both snacks (e.g. type "red bull") → grades → verdict. Switch goal to *More protein* and show the answer can change. Then tap **Granola bar vs chips**: "The 'healthy' granola bar wins… with a D." |
 | 2:20–3:10 | **Validation — am I building the right thing?** | Survey results (below) and what you changed because of them. |
 | 3:10–4:10 | **Verification — am I building it right?** | "I checked it against the official grades on 228 real products: 100% on the math, 99.6% end to end." Show the confusion table. Tell the Nesquik or vandalized-Coke story. |
 | 4:10–4:50 | **Insights.** | 3 lessons (below). |
@@ -40,7 +40,7 @@ was → I added the placeholder example". If a result surprised you, say so; tha
 - Never more than one grade off, and **never more generous** than the official grade.
 - **141 / 142** US foods get the same grade from the printed label as from USDA's separate
   per-100 g listing.
-- 41 unit tests including hand-calculated examples, and 18 automated browser tests
+- 45 unit tests including hand-calculated examples, and 22 automated browser tests
   (including code injection through a product name and a vandalized entry).
 
 ## Insights worth sharing

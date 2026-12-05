@@ -3,8 +3,10 @@
 **Which one should I buy?** Scan (or type in) two foods, pick your goal, and FoodGrader
 gives each an **A–F grade** and tells you which one to buy — and why.
 
-- **Scan a barcode** (Android Chrome), **type the barcode number** (any phone), or
-  **enter the Nutrition Facts label by hand** (works for any food).
+- **Search by name** ("Cheerios", "red bull"), **scan a barcode** (Android Chrome),
+  **type the barcode number** (same search box), or **enter the Nutrition Facts label by
+  hand** (works for any food). Search shows your saved foods and the built-in products
+  instantly, then US brand-name foods from USDA.
 - **Two food databases:** [Open Food Facts](https://world.openfoodfacts.org) (worldwide),
   then [USDA FoodData Central](https://fdc.nal.usda.gov) (~450,000 US brands) as a backup.
 - **My foods:** labels you type in are saved on your phone, so you enter each food once.
@@ -55,8 +57,8 @@ stored only in that browser's local storage; it is never in this repository.
 | Full pipeline from raw nutrition facts | **223/224 (99.6%)** graded products match, never more than one grade off, never more generous than official |
 | US products: printed label vs. USDA's separate per-100 g listing, 142 real foods | **141/142 (99.3%)** same grade |
 | Bad data caught | 4 real entries with impossible numbers refused (the official system graded them anyway) |
-| Unit tests (thresholds, edge cases, goals, label conversion, safety) | `npm test` — 41 tests |
-| Browser end-to-end tests (demo, goals, both databases, errors, code injection, vandalized entries, manual entry, settings, My foods) | `npm run e2e` — 18 checks |
+| Unit tests (thresholds, edge cases, goals, label conversion, safety) | `npm test` — 45 tests |
+| Browser end-to-end tests (demo, goals, search, both databases, errors, code injection, vandalized entries, manual entry, corrections, settings, My foods) | `npm run e2e` — 22 checks |
 
 Details, including every disagreement and the bugs the checks caught:
 [docs/verification-report.md](docs/verification-report.md).

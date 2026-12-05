@@ -59,9 +59,22 @@ export function titleCase(text) {
 
 /** Drop package sizes: "Lay's Classic Potato Chips 10 Ounce Plastic Bag" -> "Lay's Classic Potato Chips". */
 export function cleanName(name) {
-  const trimmed = String(name || '')
-    .replace(/[,\s]+\d+(\.\d+)?\s*(fl\.?\s*oz|oz|ounces?|ct|count|pk|pack|lb|g|ml|l)\b.*$/i, '')
+  let trimmed = String(name || '')
+    .replace(/^\.?\d+(\.\d+)?\s*(oz|fl\s*oz|ct)\b\s*/i, '') // ".75oz Doritos Nacho"
+    .replace(/(?:[,\s]+|(?<=[a-z]))\.?\d+(\.\d+)?\s*(fl\.?\s*oz|oz|z|ounces?|ct|count|pk|pack|lb|g|ml|l)\b.*$/i, '')
+    .replace(/\s{2,}/g, ' ')
     .replace(/[,\s]+$/, '');
+  // USDA often repeats the flavor at the end, sometimes cut off:
+  // "Doritos, Tortilla Chips, Nacho Cheese, Nacho Chees" -> "Doritos, Tortilla Chips, Nacho Cheese"
+  const parts = trimmed.split(/,\s*/);
+  while (parts.length > 1) {
+    const last = parts[parts.length - 1].toLowerCase();
+    const before = parts.slice(0, -1).join(', ').toLowerCase();
+    if (last && before.includes(last)) parts.pop();
+    else if (last.length >= 4 && parts.slice(0, -1).some((p) => p.toLowerCase().startsWith(last))) parts.pop();
+    else break;
+  }
+  trimmed = parts.join(', ');
   return trimmed || String(name || '');
 }
 
@@ -127,7 +140,7 @@ export function productFromUsda(food, { useLabel = true } = {}) {
     proteins: pick(label?.proteins, NUTRIENTS.proteins),
     fiber: pick(label?.fiber, NUTRIENTS.fiber),
     servingGrams: servingSize > 0 && METRIC_UNITS.has(unit) ? servingSize : null,
-    servingText: food.householdServingFullText || null,
+    servingText: servingText(food) || null,
     fruitVegPercent: null, // not in USDA data; counts as 0 (never flatters a food)
     sweeteners: SWEETENER_WORDS.test(food.ingredients || ''),
     preparation: 'as_sold',
@@ -140,29 +153,91 @@ export class UsdaLimitError extends Error {}
  * Look a barcode up in USDA FoodData Central.
  * Resolves to the best-matching food, or null if USDA doesn't have it.
  */
+const API = 'https://api.nal.usda.gov/fdc/v1';
+const LIMIT_MESSAGE = 'The USDA lookup limit is used up for now. Add your own free key in ⚙️ Settings, or enter the label by hand.';
+
+/** GET a USDA API path with the key; friendly errors for the usual failures. */
+async function usdaGet(path, params, apiKey, fetchImpl) {
+  const query = new URLSearchParams({ api_key: apiKey || DEMO_KEY, ...params });
+  let res;
+  try {
+    res = await fetchImpl(`${API}${path}?${query}`);
+  } catch {
+    throw new Error('Could not reach the USDA food database. Check your internet connection.');
+  }
+  if (res.status === 429) throw new UsdaLimitError(LIMIT_MESSAGE);
+  if (res.status === 401 || res.status === 403) {
+    throw new UsdaLimitError('The USDA key in ⚙️ Settings was rejected. Check it, or clear it to use the demo key.');
+  }
+  if (!res.ok) throw new Error(`USDA database error (${res.status}).`);
+  return res.json();
+}
+
+/** The full record for one food: it has the per-serving label numbers. */
+export function fetchUsdaFood(fdcId, apiKey = DEMO_KEY, fetchImpl = globalThis.fetch) {
+  return usdaGet(`/food/${encodeURIComponent(fdcId)}`, {}, apiKey, fetchImpl);
+}
+
+/** "1 Can (8.4 fl oz/250 mL)" stays; "12 OZA" or a bare number becomes "355 ml" / "28 g". */
+/** USDA sometimes stores the literal word "None" as serving text. */
+const servingText = (food) => {
+  const text = String(food.householdServingFullText || '').trim();
+  return /^(none|null|n\/a)$/i.test(text) ? '' : text;
+};
+
+function servingSummary(food) {
+  const text = servingText(food);
+  if (text && !/^[\d.\s]*(oza|onz|grm|mlt)?$/i.test(text)) return text;
+  const size = Number(food.servingSize);
+  const unit = String(food.servingSizeUnit || '').toUpperCase();
+  if (!(size > 0) || !METRIC_UNITS.has(unit)) return null;
+  return unit === 'MLT' || unit === 'ML' ? `${(size / 29.5735).toFixed(1).replace(/\.0$/, '')} fl oz` : `${Math.round(size)} g`;
+}
+
+const foreign = (food) => (food.marketCountry && !/^(US|United States)$/i.test(food.marketCountry) ? 1 : 0);
+const newest = (a, b) => String(a.publishedDate || a.modifiedDate || '') > String(b.publishedDate || b.modifiedDate || '');
+
+/**
+ * Search US branded foods by name. Merges the many near-duplicate submissions
+ * (same product in different pack sizes) and returns at most `limit` results,
+ * most relevant first: [{ fdcId, gtinUpc, name, brand }].
+ */
+export async function searchUsda(text, apiKey = DEMO_KEY, fetchImpl = globalThis.fetch, limit = 10) {
+  const words = String(text || '').trim();
+  if (words.length < 2) return [];
+  const data = await usdaGet('/foods/search', {
+    dataType: 'Branded', pageSize: '50', requireAllWords: 'true', query: words,
+  }, apiKey, fetchImpl);
+  const merged = new Map();
+  for (const food of data.foods || []) {
+    const name = cleanName(titleCase(food.description));
+    const brand = titleCase(food.brandName || food.brandOwner) || null;
+    // Same product in multi-packs merges; a different can or bag size stays separate.
+    const key = `${brand}|${name}|${Math.round(Number(food.servingSize) || 0)}`.toLowerCase();
+    const prev = merged.get(key);
+    // Prefer a US submission, then the newest. (Map keeps the first position.)
+    const better = !prev || foreign(prev.food) > foreign(food)
+      || (foreign(prev.food) === foreign(food) && newest(food, prev.food));
+    if (better) merged.set(key, { food, name, brand });
+  }
+  // USDA also matches words in ingredient lists ("red bull" finds a red pepper snack).
+  // Rank products with every word in their name or brand first, then US before imports.
+  const terms = words.toLowerCase().split(/\s+/).filter(Boolean);
+  const offTopic = (x) => (terms.every((t) => `${x.brand || ''} ${x.name}`.toLowerCase().includes(t)) ? 0 : 1);
+  const usFirst = [...merged.values()].sort((a, b) => offTopic(a) - offTopic(b) || foreign(a.food) - foreign(b.food));
+  return usFirst.slice(0, limit).map(({ food, name, brand }) => ({
+    fdcId: food.fdcId, gtinUpc: food.gtinUpc, name, brand, serving: servingSummary(food),
+  }));
+}
+
 export async function fetchUsda(code, apiKey = DEMO_KEY, fetchImpl = globalThis.fetch) {
   const variants = gtinVariants(code);
   if (!variants.length) return null;
   // Plain words matching ANY variant. (A `gtinUpc:"..." OR ...` field query is
   // rejected intermittently with HTTP 400 by USDA's servers; this form is reliable.)
-  const query = variants.join(' ');
-  const url = 'https://api.nal.usda.gov/fdc/v1/foods/search'
-    + `?api_key=${encodeURIComponent(apiKey || DEMO_KEY)}`
-    + `&dataType=Branded&pageSize=10&requireAllWords=false&query=${encodeURIComponent(query)}`;
-  let res;
-  try {
-    res = await fetchImpl(url);
-  } catch {
-    throw new Error('Could not reach the USDA food database. Check your internet connection.');
-  }
-  if (res.status === 429) {
-    throw new UsdaLimitError('The USDA lookup limit is used up for now. Add your own free key in ⚙️ Settings, or enter the label by hand.');
-  }
-  if (res.status === 401 || res.status === 403) {
-    throw new UsdaLimitError('The USDA key in ⚙️ Settings was rejected. Check it, or clear it to use the demo key.');
-  }
-  if (!res.ok) throw new Error(`USDA database error (${res.status}).`);
-  const data = await res.json();
+  const data = await usdaGet('/foods/search', {
+    dataType: 'Branded', pageSize: '10', requireAllWords: 'false', query: variants.join(' '),
+  }, apiKey, fetchImpl);
   const bare = variants[0].replace(/^0+/, '');
   const matches = (data.foods || []).filter((f) => String(f.gtinUpc || '').replace(/^0+/, '') === bare);
   if (!matches.length) return null;
@@ -171,12 +246,9 @@ export async function fetchUsda(code, apiKey = DEMO_KEY, fetchImpl = globalThis.
   const best = matches[0];
   // Second request: the full record has the per-serving label numbers.
   try {
-    const detail = await fetchImpl(`https://api.nal.usda.gov/fdc/v1/food/${encodeURIComponent(best.fdcId)}`
-      + `?api_key=${encodeURIComponent(apiKey || DEMO_KEY)}`);
-    if (detail.status === 429) throw new UsdaLimitError('The USDA lookup limit is used up for now. Add your own free key in ⚙️ Settings, or enter the label by hand.');
-    if (detail.ok) return { ...best, ...(await detail.json()) };
+    return { ...best, ...(await fetchUsdaFood(best.fdcId, apiKey, fetchImpl)) };
   } catch (err) {
     if (err instanceof UsdaLimitError) throw err;
+    return best; // fall back to the search result's per-100 g listing
   }
-  return best; // fall back to the search result's per-100 g listing
 }
