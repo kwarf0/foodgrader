@@ -50,20 +50,22 @@ test('artificial sweeteners are spotted in the ingredient list', () => {
   assert.equal(productFromUsda({ ingredients: 'WATER, SUGAR' }).sweeteners, false);
 });
 
-test('real US sample: per-100 g data agrees with the printed label', () => {
-  // Grade each product twice: from USDA's per-100 g values (what the app uses) and
-  // from the per-serving numbers on the package label (converted like manual entry).
+test('real US sample: the label matches hand entry, and mostly matches USDA per-100 g data', () => {
+  // The app reads the per-serving label. Check it against (1) typing the same label into
+  // the hand-entry form and (2) USDA's separate per-100 g listing of the same product.
   let agree = 0;
   let total = 0;
   for (const food of foods) {
-    const app = gradeFood(productFromUsda(food));
     const p = productFromUsda(food);
+    const app = gradeFood(p);
     const v = (k) => food.label.nutrients[k]?.value;
-    const label = gradeFood(fromServingLabel({
+    const typed = gradeFood(fromServingLabel({
       name: food.description, servingGrams: food.label.servingSize, calories: v('calories'), fat: v('fat'),
       saturatedFat: v('saturatedFat'), sodiumMg: v('sodium'), sugars: v('sugars'), fiber: v('fiber'),
       protein: v('protein'), category: p.category, sweeteners: p.sweeteners, fruitVegPercent: '',
     }));
+    assert.equal(app.score, typed.score, `${food.description}: label vs hand entry`);
+    const label = gradeFood(productFromUsda(food, { useLabel: false }));
     if (!app.grade || !label.grade) continue;
     total++;
     if (app.grade === label.grade) agree++;
@@ -79,18 +81,49 @@ test('every real US food gets a grade (no false "bad data" alarms)', () => {
   }
 });
 
-const reply = (status, body) => async (url) => { reply.url = url; return { status, ok: status < 400, json: async () => body }; };
+const reply = (status, body, detail) => async (url) => {
+  (reply.urls ??= []).push(url);
+  if (url.includes('/fdc/v1/food/') && detail) return { status: 200, ok: true, json: async () => detail };
+  return { status, ok: status < 400, json: async () => body };
+};
 
-test('fetchUsda searches every barcode variant and returns the exact match', async () => {
-  const hit = { gtinUpc: '00016000275287', description: 'CHEERIOS', publishedDate: '2024-01-01' };
-  const old = { ...hit, publishedDate: '2020-01-01' };
-  const other = { gtinUpc: '00016000999999', description: 'OTHER' };
-  const food = await fetchUsda('016000275287', 'abc', reply(200, { foods: [other, old, hit] }));
-  assert.equal(food, hit); // exact barcode, newest submission
-  const url = new URL(reply.url);
-  assert.equal(url.searchParams.get('query'), '00016000275287 0016000275287 016000275287 16000275287');
-  assert.equal(url.searchParams.get('requireAllWords'), 'false');
-  assert.match(reply.url, /api_key=abc/);
+test('fetchUsda finds the exact barcode, newest submission, then reads its label', async () => {
+  reply.urls = [];
+  const hit = { fdcId: 2, gtinUpc: '00016000275287', description: 'CHEERIOS', publishedDate: '2024-01-01' };
+  const old = { ...hit, fdcId: 1, publishedDate: '2020-01-01' };
+  const other = { fdcId: 3, gtinUpc: '00016000999999', description: 'OTHER' };
+  const detail = { fdcId: 2, servingSize: 39, servingSizeUnit: 'GRM', labelNutrients: { calories: { value: 140 } } };
+  const food = await fetchUsda('016000275287', 'abc', reply(200, { foods: [other, old, hit] }, detail));
+  assert.equal(food.description, 'CHEERIOS');
+  assert.equal(food.labelNutrients.calories.value, 140);
+  const search = new URL(reply.urls[0]);
+  assert.equal(search.searchParams.get('query'), '00016000275287 0016000275287 016000275287 16000275287');
+  assert.equal(search.searchParams.get('requireAllWords'), 'false');
+  assert.equal(search.searchParams.get('api_key'), 'abc');
+  assert.match(reply.urls[1], /\/fdc\/v1\/food\/2\?api_key=abc$/);
+});
+
+test('label numbers win over conflicting per-100 g listings (real Froot Loops case)', () => {
+  const frootLoops = {
+    description: "KELLOGG'S FROOT LOOPS CEREAL", servingSize: 39, servingSizeUnit: 'GRM', householdServingFullText: '1 1/3 Cup',
+    // USDA's search result listed a wrong set first: 538 cal, 56 g sugar, 20 g protein per 100 g.
+    foodNutrients: [
+      { nutrientNumber: '208', value: 538 }, { nutrientNumber: '269', value: 56.4 }, { nutrientNumber: '203', value: 20.5 },
+      { nutrientNumber: '606', value: 2.56 }, { nutrientNumber: '307', value: 718 }, { nutrientNumber: '291', value: 5.1 },
+      { nutrientNumber: '208', value: 374 }, { nutrientNumber: '269', value: 31.3 }, { nutrientNumber: '203', value: 5.7 },
+    ],
+    labelNutrients: {
+      calories: { value: 146 }, fat: { value: 1.48 }, saturatedFat: { value: 0.741 }, sodium: { value: 206 },
+      sugars: { value: 12.2 }, fiber: { value: 2.22 }, protein: { value: 2.22 },
+    },
+  };
+  const f = productFromUsda(frootLoops);
+  assert.equal(f.name, "Kellogg's Froot Loops Cereal");
+  assert.ok(Math.abs(f.sugars - 31.28) < 0.01); // 12.2 g per 39 g serving
+  assert.equal(f.servingGrams, 39);
+  assert.equal(f.servingText, '1 1/3 Cup');
+  assert.equal(gradeFood(f).grade, 'D');
+  assert.equal(gradeFood(productFromUsda(frootLoops, { useLabel: false })).grade, 'F'); // the bad listing
 });
 
 test('fetchUsda: not found, rate limit and bad key', async () => {

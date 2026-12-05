@@ -13,6 +13,8 @@
 // Personal goals (low sugar, high protein, ...) then re-weight one component
 // so the grade reflects what "healthy" means for that user.
 
+import { standardBasis, usAmount, fmtNumber } from './units.js';
+
 // ---------------------------------------------------------------------------
 // Threshold tables. A nutrient earns one point for every threshold its value
 // is strictly greater than ("> 3.4 g sugar" = 1 point, "> 6.8 g" = 2, ...).
@@ -50,9 +52,9 @@ const GRADE_BANDS = {
 export const CATEGORIES = ['food', 'beverage', 'water', 'fat', 'cheese', 'red_meat'];
 
 export const GOALS = {
-  general: { label: 'General health', weights: {}, note: 'Standard Nutri-Score rules.' },
+  general: { label: 'General health', weights: {}, note: 'The standard grading formula.' },
   'low-sugar': { label: 'Cut sugar', weights: { sugars: 2 }, note: 'Sugar points count double.' },
-  'low-sodium': { label: 'Cut salt / sodium', weights: { salt: 2 }, note: 'Salt points count double.' },
+  'low-sodium': { label: 'Cut sodium', weights: { salt: 2 }, note: 'Sodium points count double.' },
   'high-protein': {
     label: 'More protein',
     weights: { proteins: 2 },
@@ -68,11 +70,11 @@ export const NUTRIENT_LABELS = {
   sugars: 'Sugar',
   saturated_fat: 'Saturated fat',
   saturated_fat_ratio: 'Saturated fat share',
-  salt: 'Salt',
+  salt: 'Sodium',
   non_nutritive_sweeteners: 'Artificial sweeteners',
   proteins: 'Protein',
   fiber: 'Fiber',
-  fruits_vegetables_legumes: 'Fruit, vegetables & legumes',
+  fruits_vegetables_legumes: 'Fruits & veggies',
 };
 
 /** Points = number of thresholds the value is strictly greater than. */
@@ -93,15 +95,15 @@ function fruitVegPoints(percent, isBeverage) {
 
 const FIELD_LABELS = {
   energyKj: 'Calories', sugars: 'Sugar', fat: 'Total fat', saturatedFat: 'Saturated fat',
-  salt: 'Salt', proteins: 'Protein', fiber: 'Fiber', fruitVegPercent: 'Fruit/veg %',
+  salt: 'Sodium', proteins: 'Protein', fiber: 'Fiber', fruitVegPercent: 'Fruit/veg %',
 };
 
 /**
- * Validate and normalise a nutrition record (all values per 100 g / 100 ml).
+ * Validate and normalize a nutrition record (all values per 100 g / 100 ml).
  * Returns { food, warnings, missing, problems }.
  *   missing  – key nutrients not given (no grade: a 0 would flatter the food)
  *   problems – physically impossible values (no grade: the data is wrong,
- *              e.g. a typo or a vandalised database entry)
+ *              e.g. a typo or a vandalized database entry)
  */
 export function normalize(input) {
   const warnings = [];
@@ -122,6 +124,8 @@ export function normalize(input) {
     fiber: num(input.fiber),
     fruitVegPercent: num(input.fruitVegPercent),
     sweeteners: Boolean(input.sweeteners),
+    servingGrams: num(input.servingGrams),
+    servingText: input.servingText || null,
   };
   // Safety rule: missing data may only make a grade WORSE, never better.
   // A missing "bad" nutrient would count as 0 and flatter the food, so we
@@ -144,26 +148,26 @@ export function normalize(input) {
   }
   for (const key of ['sugars', 'fat', 'saturatedFat', 'salt', 'proteins', 'fiber']) {
     if (food[key] != null && food[key] > 100) {
-      problems.push(`${FIELD_LABELS[key]} is ${Math.round(food[key])} g per 100 g — more than the food weighs.`);
+      problems.push(`${FIELD_LABELS[key]}: ${fmtNumber(food[key])} g in every 100 g (3.5 oz) — more than the food itself weighs.`);
     }
   }
   const totalGrams = v('sugars') + v('fat') + v('proteins') + v('fiber') + v('salt');
   if (totalGrams > 105 && !problems.length) {
-    problems.push(`Sugar, fat, protein, fiber and salt add up to ${Math.round(totalGrams)} g per 100 g.`);
+    problems.push(`Sugar, fat, protein, fiber and sodium add up to ${fmtNumber(totalGrams)} g in every 100 g (3.5 oz) of food.`);
   }
   if (food.energyKj != null && food.energyKj > 3800) {
-    problems.push(`${Math.round(food.energyKj / 4.184)} kcal per 100 g is more than pure fat (900 kcal).`);
+    problems.push(`${fmtNumber((food.energyKj / 4.184) * 0.2835)} calories per ounce is more than pure fat (255 per ounce).`);
   }
   if (food.fat != null && food.saturatedFat != null && food.saturatedFat > food.fat + 0.1) {
     problems.push('Saturated fat is higher than total fat.');
   }
   if ((food.category === 'beverage' || food.category === 'water') && v('salt') > 3.5) {
-    problems.push(`${Math.round(v('salt') * 10) / 10} g of salt per 100 ml is saltier than seawater.`);
+    problems.push(`${fmtNumber(v('salt') * 400 * 3.55)} mg of sodium per 12 fl oz is saltier than seawater.`);
   }
   // Fat (37 kJ/g), protein and sugar (17 kJ/g) carry energy; the label total can't be far below that.
   const minEnergy = 37 * v('fat') + 17 * (v('proteins') + v('sugars'));
   if (food.energyKj != null && !problems.length && minEnergy > food.energyKj * 1.25 + 80) {
-    problems.push(`The fat, protein and sugar alone have ${Math.round(minEnergy / 4.184)} kcal, but the label says ${Math.round(food.energyKj / 4.184)} kcal.`);
+    problems.push(`The fat, protein and sugar alone have ${fmtNumber(minEnergy / 4.184)} calories per 100 g, but the label says ${fmtNumber(food.energyKj / 4.184)}.`);
   }
   return { food, warnings, missing, problems };
 }
@@ -173,7 +177,7 @@ function component(id, value, points, max, unit) {
 }
 
 /**
- * Compute the Nutri-Score 2023 components for a normalised food.
+ * Compute the Nutri-Score 2023 components for a normalized food.
  * Returns { negative: [...], positive: [...], countProteins, reason }.
  */
 export function components(food) {
@@ -290,11 +294,6 @@ export function gradeFood(input, goal = 'general') {
 
 const GRADE_ORDER = { A: 0, B: 1, C: 2, D: 3, F: 4 };
 
-function fmt(n) {
-  if (n == null) return '?';
-  return Math.abs(n) >= 10 ? Math.round(n).toString() : (Math.round(n * 10) / 10).toString();
-}
-
 /**
  * Compare two foods for a goal. Returns the graded results, the winner
  * ('a', 'b' or 'tie') and plain-English reasons ranked by impact.
@@ -332,18 +331,17 @@ export function compareFoods(inputA, inputB, goal = 'general') {
     if (ca.id === 'non_nutritive_sweeteners') {
       text = `${worse.food.name} contains artificial sweeteners`;
     } else if (ca.id === 'proteins' && cBetter.counted !== cWorse.counted && cBetter.value <= cWorse.value) {
-      text = `${worse.food.name}'s protein doesn't count because it is high in sugar, fat or salt`;
+      text = `${worse.food.name}'s protein doesn't count because it is high in sugar, fat or sodium`;
     } else {
-      const unit = ca.unit === 'kJ' ? ' kcal' : ca.unit === '%' ? '%' : ' g';
-      const toShow = (v) => (ca.unit === 'kJ' && v != null ? v / 4.184 : v);
-      const vb = toShow(cBetter.value);
-      const vw = toShow(cWorse.value);
+      // Same fair amount for both: per oz of food, per 12 fl oz of a drink.
+      const basis = standardBasis(better.food);
+      const vb = usAmount(cBetter, basis.amount).text;
+      const vw = usAmount(cWorse, basis.amount).text;
       const label = (NUTRIENT_LABELS[ca.id] || ca.id).toLowerCase();
-      const per = better.food.category === 'beverage' || better.food.category === 'water' ? '100 ml' : '100 g';
       const less = ca.id === 'energy' ? 'fewer' : 'less';
       text = isNegative
-        ? `${better.food.name} has ${less} ${label} (${fmt(vb)}${unit} vs ${fmt(vw)}${unit} per ${per})`
-        : `${better.food.name} has more ${label} (${fmt(vb)}${unit} vs ${fmt(vw)}${unit} per ${per})`;
+        ? `${better.food.name} has ${less} ${label} (${vb} vs ${vw} ${basis.label})`
+        : `${better.food.name} has more ${label} (${vb} vs ${vw} ${basis.label})`;
     }
     reasons.push({ id: ca.id, favors: diff < 0 ? 'a' : 'b', impact: Math.abs(diff), text });
   }
@@ -387,5 +385,7 @@ export function fromServingLabel(label) {
     proteins: per100(label.protein),
     fruitVegPercent: label.fruitVegPercent === '' ? null : label.fruitVegPercent,
     sweeteners: label.sweeteners,
+    servingGrams: serving,
+    servingText: label.servingText || null,
   };
 }

@@ -5,7 +5,7 @@
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { agreement } from './agreement.mjs';
-import { gradeFood, fromServingLabel } from '../js/grader.js';
+import { gradeFood } from '../js/grader.js';
 import { productFromUsda } from '../js/usda.js';
 
 const root = new URL('..', import.meta.url);
@@ -17,18 +17,13 @@ const pct = (a, b) => `${((100 * a) / b).toFixed(1)}%`;
 const usda = JSON.parse(readFileSync(new URL('test/fixtures/usda-sample.json', root), 'utf8'));
 const us = { total: 0, agree: 0, diffs: [] };
 for (const food of usda.foods) {
-  const p = productFromUsda(food);
+  const p = productFromUsda(food); // label numbers: what the app uses
   const app = gradeFood(p);
-  const v = (k) => food.label.nutrients[k]?.value;
-  const label = gradeFood(fromServingLabel({
-    name: food.description, servingGrams: food.label.servingSize, calories: v('calories'), fat: v('fat'),
-    saturatedFat: v('saturatedFat'), sodiumMg: v('sodium'), sugars: v('sugars'), fiber: v('fiber'),
-    protein: v('protein'), category: p.category, sweeteners: p.sweeteners, fruitVegPercent: '',
-  }));
-  if (!app.grade || !label.grade) continue;
+  const listed = gradeFood(productFromUsda(food, { useLabel: false })); // USDA's per-100 g listing
+  if (!app.grade || !listed.grade) continue;
   us.total++;
-  if (app.grade === label.grade) us.agree++;
-  else us.diffs.push(`${p.name} (${p.brand}): ${app.grade} from per-100 g data, ${label.grade} from the label (scores ${app.score} vs ${label.score})`);
+  if (app.grade === listed.grade) us.agree++;
+  else us.diffs.push(`${p.name} (${p.brand}): ${app.grade} from the label, ${listed.grade} from USDA's per-100 g listing (scores ${app.score} vs ${listed.score})`);
 }
 const letters = ['A', 'B', 'C', 'D', 'E'];
 
@@ -81,9 +76,9 @@ pushes the score from 18 (D) to 19 (F).
 ## US products (USDA FoodData Central)
 
 Nutri-Score has no official grades for US products, so the US check is different: each of
-${usda.foods.length} real US branded foods (downloaded ${usda.retrieved}) is graded twice — from USDA's
-per-100 g data, which the app uses, and from the per-serving numbers printed on the package,
-converted the way hand-entered labels are.
+${usda.foods.length} real US branded foods (downloaded ${usda.retrieved}) is graded twice — from the
+per-serving numbers printed on the package, which the app uses, and from USDA's separate
+per-100 g listing of the same product.
 
 - Same grade both ways: **${us.agree} / ${us.total} (${pct(us.agree, us.total)})**
 ${us.diffs.map((d) => `- Differs: ${d}. Labels round each value, so a food right on a grade boundary can tip either way.`).join('\n')}
@@ -96,7 +91,7 @@ ${us.diffs.map((d) => `- Differs: ${d}. Labels round each value, so a food right
    safety rule — if sugar, saturated fat, salt or calories are missing, refuse to grade.
 2. **Plain water refused.** The new safety rule then refused bottled water (no nutrition
    facts at all). Water is always an A, so it is exempt.
-3. **Vandalised and mistyped entries were graded.** A Coca-Cola entry renamed to an insult,
+3. **Vandalized and mistyped entries were graded.** A Coca-Cola entry renamed to an insult,
    with 44,092 g of fat per 100 g, still got a grade. Another real Coke can entry
    (049000006346) says 31.7 g of salt per 100 ml — saltier than seawater, but believable at
    a glance. Fix: impossibility checks (more than 100 g per 100 g, more calories than pure
@@ -105,13 +100,18 @@ ${us.diffs.map((d) => `- Differs: ${d}. Labels round each value, so a food right
    manual entry and a link to correct the entry. The checks then flagged 4 more bad
    entries in the sample that the official system had graded anyway.
 4. **Half the barcode typed.** Cans print short codes like "0 496340 6"; typing the middle six
-   digits found a different, vandalised entry. The app now completes short codes.
+   digits found a different, vandalized entry. The app now completes short codes.
 5. **US lookups failed at random.** USDA's servers intermittently rejected the first search
    format with HTTP 400 (5 of 6 identical requests). Switching to a plain-word search
    succeeded 15 of 15 times.
-6. **Soups and creamers graded as drinks.** USDA measures them in ml, which put them on the
+6. **USDA's per-100 g numbers can't always be trusted.** Its search results sometimes list a
+   product's nutrients twice with different values. For Froot Loops the first set was wrong
+   (538 calories and 20 g protein per 100 g; the box says 146 calories per 39 g), which
+   graded it F instead of D. The app now reads the per-serving label numbers, the same ones
+   printed on the package.
+7. **Soups and creamers graded as drinks.** USDA measures them in ml, which put them on the
    much stricter drinks scale. Only real drinks count as drinks now.
-7. **Nuts/fats category.** These are scored on calories *from saturated fat*, so total calories
+8. **Nuts/fats category.** These are scored on calories *from saturated fat*, so total calories
    must not be required for them.
 `;
 

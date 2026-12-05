@@ -38,7 +38,7 @@ const fakeProducts = {
   '0000000000017': { product_name: 'Test Crackers', brands: 'Acme', nutriments: { 'energy-kj_100g': 1900, sugars_100g: 4, 'saturated-fat_100g': 2, salt_100g: 1.5, proteins_100g: 9, fiber_100g: 3 } },
   '0000000000024': { product_name: '<img src=x onerror="alert(1)">Evil', nutriments: { 'energy-kj_100g': 100, sugars_100g: 1, 'saturated-fat_100g': 0, salt_100g: 0 } },
   '0000000000031': { product_name: 'No facts', nutriments: {} },
-  // Modelled on a real vandalised Coca-Cola entry.
+  // Modelled on a real vandalized Coca-Cola entry.
   '0000000000048': { product_name: 'RUDE NAME', brands: 'Coca-Cola', nutriments: { 'energy-kcal_100g': 230981560, sugars_100g: 1.8, fat_100g: 44092, 'saturated-fat_100g': 44092, salt_100g: 219520781, proteins_100g: 4154002, fiber_100g: 19316 } },
   // A real Coke can entry (049000006346) with believable-looking but wrong salt.
   '0000000000055': { product_name: 'Coca cola can', categories_tags: ['en:beverages'], nutriments: { 'energy-kcal_100g': 39.4, sugars_100g: 11, 'saturated-fat_100g': 0, salt_100g: 31.69, proteins_100g: 0 } },
@@ -56,9 +56,18 @@ await page.route('https://api.nal.usda.gov/**', (route) => {
   const url = new URL(route.request().url());
   usdaRequests.push(url);
   const q = url.searchParams.get('query') || '';
+  if (url.pathname === '/fdc/v1/food/62') { // full record: label numbers for a 30 g serving
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+      fdcId: 62, servingSize: 30, servingSizeUnit: 'GRM', householdServingFullText: '27 crackers',
+      labelNutrients: {
+        calories: { value: 150 }, fat: { value: 7.5 }, saturatedFat: { value: 1.8 }, sodium: { value: 270 },
+        sugars: { value: 0.9 }, fiber: { value: 0.9 }, protein: { value: 3 },
+      },
+    }) });
+  }
   if (q.includes('0000000000062')) {
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ foods: [{
-      gtinUpc: '00000000000062', description: 'CHEESE CRACKERS', brandName: 'TESTCO', foodCategory: 'Snacks', servingSizeUnit: 'GRM',
+      fdcId: 62, gtinUpc: '00000000000062', description: 'CHEESE CRACKERS', brandName: 'TESTCO', foodCategory: 'Snacks', servingSizeUnit: 'GRM',
       foodNutrients: [
         { nutrientNumber: '208', value: 500 }, { nutrientNumber: '269', value: 3 }, { nutrientNumber: '204', value: 25 },
         { nutrientNumber: '606', value: 6 }, { nutrientNumber: '307', value: 900 }, { nutrientNumber: '203', value: 10 },
@@ -90,24 +99,34 @@ await step('page loads with goal chips and two empty slots', async () => {
   assert.equal(await page.locator('#verdict').isHidden(), true);
 });
 
-await step('sample pair: regular Coke gets F, Coke Zero gets C and wins', async () => {
-  await page.click('text=Coke vs Coke Zero');
+await step('sample pair: Coke gets F, Diet Coke gets C and wins, in US units', async () => {
+  await page.click('text=Coke vs Diet Coke');
   await page.waitForSelector('#verdict:not([hidden])');
   assert.equal(await page.textContent('#slot-a .grade'), 'F');
   assert.equal(await page.textContent('#slot-b .grade'), 'C');
-  assert.match(await page.textContent('#verdict h2'), /Buy Coca-Cola zero sugar/);
+  assert.match(await page.textContent('#verdict h2'), /Buy Diet Coke/);
+  assert.match(await page.textContent('#verdict .why'), /less sugar \(0 g vs 39 g per 12 fl oz\)/);
   assert.match(await page.textContent('#verdict .tradeoffs'), /artificial sweeteners/);
+  // Per serving, the way a US label shows it.
+  const a = await page.textContent('#slot-a');
+  assert.match(a, /per serving: 1 Can \(12 fl oz\)/);
+  assert.match(a, /138 cal/);
+  assert.match(a, /46 mg/); // sodium in mg, not grams of salt
+  assert.match(a, /Sodium/);
+  assert.doesNotMatch(a, /kcal|per 100/);
   assert.equal(await page.locator('#slot-b.winner .winner-badge').count(), 1);
 });
 
-await step('cereal pair: oats beat chocolate cereal', async () => {
+await step('cereal pair: oats beat Froot Loops', async () => {
   await page.click('text=Two cereals');
   await page.waitForFunction(() => document.querySelector('#verdict h2')?.textContent.includes('Quaker'));
   assert.equal(await page.textContent('#slot-a .grade'), 'A');
+  assert.equal(await page.textContent('#slot-b .grade'), 'D');
+  assert.match(await page.textContent('#slot-b .food-name'), /^Kellogg's Froot Loops/);
 });
 
 await step('changing the goal re-grades instantly and is remembered', async () => {
-  await page.click('text=The granola trap');
+  await page.click('text=Granola bar vs chips');
   await page.waitForSelector('#verdict:not([hidden])');
   const before = await page.textContent('#slot-b .grade');
   await page.click('.chip[data-goal="low-sugar"]');
@@ -186,7 +205,7 @@ await step('product names are shown as text, never run as code', async () => {
   assert.equal(await page.locator('#slot-b img').count(), 0);
 });
 
-await step('vandalised entry: no grade, rude name hidden, ways to fix offered', async () => {
+await step('vandalized entry: no grade, rude name hidden, ways to fix offered', async () => {
   await page.click('#slot-b >> text=Change food');
   await page.fill('#slot-b input[name=barcode]', '0000000000048');
   await page.click('#slot-b button[type=submit]');

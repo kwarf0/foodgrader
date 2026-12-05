@@ -30,15 +30,16 @@
     <section class="verdict" id="verdict" aria-live="polite" hidden></section>
 
     <section class="samples">
-      <h2>No food handy? Try a real pair</h2>
+      <h2>No snacks handy? Try a real pair</h2>
       <div class="sample-buttons" id="samples"></div>
     </section>
   </main>
 
   <footer>
-    <p>Grades use the official <strong>Nutri-Score</strong> 2023 rules (A–E, shown here as A–F), adjusted for your goal.
-      Product data from <a href="https://world.openfoodfacts.org" target="_blank" rel="noopener">Open Food Facts</a> (ODbL).</p>
-    <p>US products not in Open Food Facts are looked up in <a href="https://fdc.nal.usda.gov" target="_blank" rel="noopener">USDA FoodData Central</a>.</p>
+    <p>Grades are report-card style (A is best, F is worst) and use <strong>Nutri-Score</strong>, the official
+      food-grading formula used in Europe, adjusted for your goal.</p>
+    <p>Product data from <a href="https://fdc.nal.usda.gov" target="_blank" rel="noopener">USDA FoodData Central</a>
+      and <a href="https://world.openfoodfacts.org" target="_blank" rel="noopener">Open Food Facts</a> (ODbL).</p>
     <p>FoodGrader is general information, not medical or diet advice.</p>
     <p><button class="btn link" type="button" id="settings-open">⚙️ Settings</button></p>
   </footer>
@@ -49,7 +50,7 @@
     <button class="btn primary scan-btn" type="button">📷 Scan barcode</button>
     <form class="barcode-form">
       <label>Or type the barcode number
-        <input name="barcode" inputmode="numeric" autocomplete="off" placeholder="e.g. 5449000000996" pattern="[0-9 ]{6,20}" required>
+        <input name="barcode" inputmode="numeric" autocomplete="off" placeholder="e.g. 049000006346" pattern="[0-9 ]{6,20}" required>
       </label>
       <button class="btn" type="submit">Look up</button>
     </form>

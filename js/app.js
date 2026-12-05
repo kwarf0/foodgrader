@@ -2,6 +2,7 @@ import { GOALS, gradeFood, compareFoods, fromServingLabel } from './grader.js';
 import { fetchProduct, productFromOff, normalizeBarcode } from './off.js';
 import { SAMPLE_PAIRS, SAMPLE_PRODUCTS } from './samples.js';
 import { fetchUsda, productFromUsda, UsdaLimitError, DEMO_KEY, KEY_SIGNUP_URL } from './usda.js';
+import { servingBasis, usAmount } from './units.js';
 
 // ------------------------------------------------- saved on this device ----
 // Nothing here ever leaves the phone: no server, no account.
@@ -68,21 +69,12 @@ function renderGoals() {
 }
 
 // ---------------------------------------------------------------- slots ----
-const fmt = (n) => (n == null ? '—' : Math.abs(n) >= 100 ? Math.round(n) : Math.round(n * 10) / 10);
-
-function valueText(c) {
-  if (c.id === 'non_nutritive_sweeteners') return c.value ? 'yes' : 'no';
-  if (c.unit === 'kJ') return c.value == null ? '—' : `${Math.round(c.value / 4.184)} kcal`;
-  if (c.unit === '%') return c.value == null ? '—' : `${fmt(c.value)}%`;
-  return c.value == null ? '—' : `${fmt(c.value)} g`;
-}
-
 /** The food's data is missing or impossible: explain, and offer a way forward. */
 function renderUngradable(slotEl, key, result) {
   const { food } = result;
   const fromDb = state.slots[key].source !== 'manual';
   const bad = result.problems.length > 0;
-  // A database entry with impossible numbers may also have a vandalised name: don't show it.
+  // A database entry with impossible numbers may also have a vandalized name: don't show it.
   const title = bad && fromDb ? `Barcode ${food.code || ''}`.trim() : food.name;
   const heading = bad
     ? (fromDb ? 'This database entry looks wrong' : 'Some of these numbers can\'t be right')
@@ -111,18 +103,18 @@ function renderUngradable(slotEl, key, result) {
 function renderGraded(slotEl, key, result) {
   if (!result.grade) return renderUngradable(slotEl, key, result);
   const { food } = result;
-  const per = food.category === 'beverage' || food.category === 'water' ? 'per 100 ml' : 'per 100 g';
+  const basis = servingBasis(food); // US style: per serving, calories, sodium in mg
   const grade = result.grade || '?';
   const source = state.slots[key].source;
 
-  const bars = el('ul', { class: 'bars', 'aria-label': `Score breakdown ${per}` },
+  const bars = el('ul', { class: 'bars', 'aria-label': `Score breakdown, ${basis.label}` },
     result.components.map((c) => {
       const good = c.effect < 0 || ['proteins', 'fiber', 'fruits_vegetables_legumes'].includes(c.id);
       const pct = Math.round((100 * c.points) / (c.max || 1));
-      return el('li', { class: c.counted ? '' : 'off', title: c.counted ? '' : "Doesn't count: this food is high in sugar, fat or salt" },
+      return el('li', { class: c.counted ? '' : 'off', title: c.counted ? '' : "Doesn't count: this food is high in sugar, fat or sodium" },
         el('span', {}, c.label, c.weight > 1 ? ' ×2' : ''),
         el('span', { class: `bar ${good ? 'good' : 'bad'}` }, el('i', { style: `width:${pct}%` })),
-        el('span', { class: 'val' }, valueText(c)));
+        el('span', { class: 'val' }, usAmount(c, basis.amount).text));
     }));
 
   const warnings = [...result.warnings];
@@ -136,10 +128,9 @@ function renderGraded(slotEl, key, result) {
         el('p', { class: 'food-name' }, food.name),
         el('p', { class: 'food-meta' },
           food.brand ? `${food.brand} · ` : '',
-          SOURCE_NAMES[source],
-          result.nutriScoreGrade ? ` · Nutri-Score ${result.nutriScoreGrade}` : ''))),
+          SOURCE_NAMES[source]))),
     bars,
-    el('p', { class: 'food-meta' }, `Values ${per}. Red bars cost points, green bars earn them.`),
+    el('p', { class: 'food-meta' }, `Nutrition ${basis.label}. Red bars cost points, green bars earn them.`),
     warnings.length ? el('div', { class: 'warn' }, el('ul', {}, warnings.map((w) => el('li', {}, w)))) : null,
     el('button', { class: 'btn link', type: 'button', onclick: () => { state.slots[key] = null; render(); } }, 'Change food'),
   ].filter(Boolean));
@@ -232,8 +223,11 @@ function render() {
 async function lookup(key, barcode) {
   const code = normalizeBarcode(barcode || '');
   state.errors[key] = '';
-  if (SAMPLE_PRODUCTS[code]) { // bundled: works offline
-    state.slots[key] = { input: productFromOff(SAMPLE_PRODUCTS[code]), source: 'off' };
+  const sample = SAMPLE_PRODUCTS[code.replace(/^0+/, '')];
+  if (sample) { // bundled: works offline
+    state.slots[key] = sample.source === 'usda'
+      ? { input: productFromUsda(sample.product), source: 'usda' }
+      : { input: productFromOff(sample.product), source: 'off' };
     return render();
   }
   state.slots[key] = { loading: code };

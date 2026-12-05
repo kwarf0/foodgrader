@@ -3,7 +3,7 @@
 
 export const OFF_FIELDS = [
   'code', 'product_name', 'brands', 'nutriments', 'nutriscore', 'nutriscore_grade',
-  'categories_tags', 'additives_tags', 'image_front_small_url', 'serving_size',
+  'categories_tags', 'additives_tags', 'image_front_small_url', 'serving_size', 'serving_quantity',
 ].join(',');
 
 const SWEETENERS = ['e950', 'e951', 'e952', 'e954', 'e955', 'e957', 'e959', 'e960', 'e961', 'e962', 'e969'];
@@ -97,6 +97,8 @@ export function productFromOff(product) {
     fruitVegPercent: fruitVeg,
     sweeteners,
     preparation,
+    servingGrams: n(product?.serving_quantity) > 0 ? n(product.serving_quantity) : null,
+    servingText: product?.serving_size || null,
   };
 }
 

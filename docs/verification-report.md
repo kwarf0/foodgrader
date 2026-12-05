@@ -39,10 +39,10 @@ Official grade (rows) vs. FoodGrader's grade (columns; E is shown as F in the ap
 Open Food Facts is crowd-edited, like Wikipedia, so some entries contain typos or vandalism.
 The official Nutri-Score still graded these; FoodGrader refuses and asks for the real label.
 
-- **Chicorée soluble nature** (3067140013120), official D: Sugar is 420 g per 100 g — more than the food weighs. Fiber is 640 g per 100 g — more than the food weighs. 6195 kcal per 100 g is more than pure fat (900 kcal).
-- **غلال القمح** (6111242102002), official C: The fat, protein and sugar alone have 71 kcal, but the label says 1 kcal.
-- **Tendre nature** (6111242102781), official C: The fat, protein and sugar alone have 98 kcal, but the label says 1 kcal.
-- **Danup fraise** (6111032004448), official C: The fat, protein and sugar alone have 41 kcal, but the label says 14 kcal.
+- **Chicorée soluble nature** (3067140013120), official D: Sugar: 420 g in every 100 g (3.5 oz) — more than the food itself weighs. Fiber: 640 g in every 100 g (3.5 oz) — more than the food itself weighs. 1,756 calories per ounce is more than pure fat (255 per ounce).
+- **غلال القمح** (6111242102002), official C: The fat, protein and sugar alone have 71 calories per 100 g, but the label says 1.
+- **Tendre nature** (6111242102781), official C: The fat, protein and sugar alone have 98 calories per 100 g, but the label says 1.
+- **Danup fraise** (6111032004448), official C: The fat, protein and sugar alone have 41 calories per 100 g, but the label says 14.
 
 Why "La gâche tranchée" (a sliced brioche) differs: its label lists no fiber. Open Food Facts
 *estimates* fiber from the ingredient list (3.9 g); FoodGrader deliberately counts unlisted
@@ -52,12 +52,12 @@ pushes the score from 18 (D) to 19 (F).
 ## US products (USDA FoodData Central)
 
 Nutri-Score has no official grades for US products, so the US check is different: each of
-142 real US branded foods (downloaded 2026-12-05) is graded twice — from USDA's
-per-100 g data, which the app uses, and from the per-serving numbers printed on the package,
-converted the way hand-entered labels are.
+142 real US branded foods (downloaded 2026-12-05) is graded twice — from the
+per-serving numbers printed on the package, which the app uses, and from USDA's separate
+per-100 g listing of the same product.
 
 - Same grade both ways: **141 / 142 (99.3%)**
-- Differs: Cascadian Farm Organic Fruit And Nut Family Size Granola (Cascadian Farm): D from per-100 g data, C from the label (scores 11 vs 10). Labels round each value, so a food right on a grade boundary can tip either way.
+- Differs: Cascadian Farm Organic Fruit and Nut Family Size Granola (Cascadian Farm): C from the label, D from USDA's per-100 g listing (scores 10 vs 11). Labels round each value, so a food right on a grade boundary can tip either way.
 
 ## Bugs this process found (and fixed)
 
@@ -67,7 +67,7 @@ converted the way hand-entered labels are.
    safety rule — if sugar, saturated fat, salt or calories are missing, refuse to grade.
 2. **Plain water refused.** The new safety rule then refused bottled water (no nutrition
    facts at all). Water is always an A, so it is exempt.
-3. **Vandalised and mistyped entries were graded.** A Coca-Cola entry renamed to an insult,
+3. **Vandalized and mistyped entries were graded.** A Coca-Cola entry renamed to an insult,
    with 44,092 g of fat per 100 g, still got a grade. Another real Coke can entry
    (049000006346) says 31.7 g of salt per 100 ml — saltier than seawater, but believable at
    a glance. Fix: impossibility checks (more than 100 g per 100 g, more calories than pure
@@ -76,11 +76,16 @@ converted the way hand-entered labels are.
    manual entry and a link to correct the entry. The checks then flagged 4 more bad
    entries in the sample that the official system had graded anyway.
 4. **Half the barcode typed.** Cans print short codes like "0 496340 6"; typing the middle six
-   digits found a different, vandalised entry. The app now completes short codes.
+   digits found a different, vandalized entry. The app now completes short codes.
 5. **US lookups failed at random.** USDA's servers intermittently rejected the first search
    format with HTTP 400 (5 of 6 identical requests). Switching to a plain-word search
    succeeded 15 of 15 times.
-6. **Soups and creamers graded as drinks.** USDA measures them in ml, which put them on the
+6. **USDA's per-100 g numbers can't always be trusted.** Its search results sometimes list a
+   product's nutrients twice with different values. For Froot Loops the first set was wrong
+   (538 calories and 20 g protein per 100 g; the box says 146 calories per 39 g), which
+   graded it F instead of D. The app now reads the per-serving label numbers, the same ones
+   printed on the package.
+7. **Soups and creamers graded as drinks.** USDA measures them in ml, which put them on the
    much stricter drinks scale. Only real drinks count as drinks now.
-7. **Nuts/fats category.** These are scored on calories *from saturated fat*, so total calories
+8. **Nuts/fats category.** These are scored on calories *from saturated fat*, so total calories
    must not be required for them.

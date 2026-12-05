@@ -88,26 +88,26 @@ test('safety: missing good nutrients only make the grade worse', () => {
   assert.ok(noFiber.warnings.some((w) => w.includes('Fiber')));
 });
 
-test('impossible values block the grade (typos, vandalised entries)', () => {
-  // A real vandalised Coke entry: absurd numbers everywhere.
+test('impossible values block the grade (typos, vandalized entries)', () => {
+  // A real vandalized Coke entry: absurd numbers everywhere.
   const vandal = gradeFood({
-    name: 'Vandalised cola', category: 'beverage', energyKj: 966426647, sugars: 1.8,
+    name: 'Vandalized cola', category: 'beverage', energyKj: 966426647, sugars: 1.8,
     fat: 44092, saturatedFat: 44092, salt: 219520781, proteins: 4154002, fiber: 19316,
   });
   assert.equal(vandal.grade, null);
   assert.equal(vandal.nutriScoreGrade, null);
-  assert.ok(vandal.problems.some((p) => p.includes('more than the food weighs')));
+  assert.ok(vandal.problems.some((p) => p.includes('more than the food itself weighs')));
   assert.ok(vandal.problems.some((p) => p.includes('more than pure fat')));
 
   const cases = [
     [{ ...oats, saturatedFat: 20, fat: 7 }, /higher than total fat/],
-    [{ ...oats, sugars: 150 }, /more than the food weighs/],
+    [{ ...oats, sugars: 150 }, /more than the food itself weighs/],
     [{ ...oats, sugars: 60, fat: 30, proteins: 20 }, /add up to/],
     [{ ...oats, salt: -1 }, /negative/],
-    // A real Coke can entry (049000006346) with 31.7 g salt per 100 ml.
+    // A real Coke can entry (049000006346) with 31.7 g salt per 100 ml (45,000 mg sodium per can).
     [{ ...cola, salt: 31.69 }, /saltier than seawater/],
     // kJ/kcal mix-up: a yogurt with 1 kcal per 100 g.
-    [{ energyKj: 4, sugars: 9, fat: 5, saturatedFat: 4.2, salt: 0, proteins: 4.2 }, /label says 1 kcal/],
+    [{ energyKj: 4, sugars: 9, fat: 5, saturatedFat: 4.2, salt: 0, proteins: 4.2 }, /label says 1\b/],
   ];
   for (const [input, message] of cases) {
     const r = gradeFood(input);
@@ -149,7 +149,8 @@ test('compare picks the healthier food and explains why', () => {
   const c = compareFoods(spread, oats);
   assert.equal(c.winner, 'b');
   assert.ok(c.reasons.length > 0);
-  assert.match(c.reasons[0].text, /Rolled oats has less sugar/);
+  // US units on an equal basis: 1 oz of each food.
+  assert.match(c.reasons[0].text, /^Rolled oats has less sugar \(0.3 g vs 16 g per oz\)$/);
   assert.equal(c.reasons[0].favors, 'b');
 });
 

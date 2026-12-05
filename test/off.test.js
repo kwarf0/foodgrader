@@ -66,7 +66,7 @@ test('check digits match real barcodes', () => {
 });
 
 test('short can barcodes typed as 6 middle digits are completed', () => {
-  // A Coke can prints "0 496340 6". Typing just 496340 used to find a vandalised entry.
+  // A Coke can prints "0 496340 6". Typing just 496340 used to find a vandalized entry.
   assert.equal(normalizeBarcode('496340'), '04963406');
   assert.equal(normalizeBarcode('0496340'), '04963406');
   assert.equal(normalizeBarcode('04963406'), '04963406'); // already complete

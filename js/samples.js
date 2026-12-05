@@ -1,27 +1,388 @@
-// Real products from Open Food Facts (ODbL), bundled so the demo works offline.
-// Generated from test/fixtures/off-sample.json.
+// Real US products from USDA FoodData Central (public domain), bundled so the demo
+// works offline. Keyed by barcode without leading zeros.
 export const SAMPLE_PAIRS = [
  {
-  "label": "Coke vs Coke Zero",
+  "label": "Coke vs Diet Coke",
   "codes": [
-   "5449000000996",
-   "5449000133328"
+   "49000006346",
+   "49000028911"
   ]
  },
  {
   "label": "Two cereals",
   "codes": [
-   "3168930003632",
-   "3159470005071"
+   "30000010402",
+   "38000198861"
   ]
  },
  {
-  "label": "The granola trap",
+  "label": "Granola bar vs chips",
   "codes": [
-   "7622210601988",
-   "5010477356277"
+   "16000264601",
+   "28400160148"
   ]
  }
 ];
 
-export const SAMPLE_PRODUCTS = {"5449000000996":{"code":"5449000000996","product_name":"Coca-Cola Original","brands":"COCA-COLA SERVICES SA/NV","categories_tags":["en:beverages-and-beverages-preparations","en:beverages","en:non-alcoholic-beverages","en:soft-drinks","en:carbonated-drinks","en:flavoured-soft-drinks","en:sodas","en:colas","en:caffeinated-colas","pt:bebidas cafeína"],"nutriments":{"energy-kj_100g":185,"energy_100g":185,"energy-kcal_100g":44,"energy_unit":"kJ","sugars_100g":10.9,"fat_100g":0,"saturated-fat_100g":0,"salt_100g":0,"sodium_100g":0,"proteins_100g":0,"fruits-vegetables-legumes-estimate-from-ingredients_100g":0,"fruits-vegetables-nuts-estimate-from-ingredients_100g":0},"nutriscore":{"2023":{"category_available":1,"data":{"components":{"negative":[{"id":"energy","points":3,"points_max":10,"unit":"kJ","value":185},{"id":"sugars","points":9,"points_max":10,"unit":"g","value":10.9},{"id":"saturated_fat","points":0,"points_max":10,"unit":"g","value":0},{"id":"salt","points":0,"points_max":20,"unit":"g","value":0},{"id":"non_nutritive_sweeteners","points":0,"points_max":4,"unit":"number","value":0}],"positive":[{"id":"proteins","points":0,"points_max":7,"unit":"g","value":0},{"id":"fiber","points":0,"points_max":5,"unit":"g","value":null},{"id":"fruits_vegetables_legumes","points":0,"points_max":6,"unit":"%","value":0}]},"count_proteins":1,"count_proteins_reason":"beverage","is_beverage":1,"is_cheese":0,"is_fat_oil_nuts_seeds":0,"is_red_meat_product":0,"is_water":0,"negative_points":12,"negative_points_max":54,"positive_nutrients":["proteins","fiber","fruits_vegetables_legumes"],"positive_points":0,"positive_points_max":18},"estimated":0,"grade":"e","nutrients_available":1,"nutriscore_applicable":1,"nutriscore_computed":1,"preparation":"as_sold","score":12}}},"5449000133328":{"code":"5449000133328","product_name":"Coca-Cola zero sugar","brands":"COCA-COLA SERVICES SA/NV, Coke ZERO","categories_tags":["en:beverages-and-beverages-preparations","en:beverages","en:non-alcoholic-beverages","en:soft-drinks","en:artificially-sweetened-beverages","en:carbonated-drinks","en:flavoured-soft-drinks","en:diet-beverages","en:sodas","en:unsweetened-beverages","en:colas","en:diet-sodas","en:diet-cola-soft-drink"],"nutriments":{"energy-kj_100g":1.4,"energy_100g":1.4,"energy-kcal_100g":0.3,"energy_unit":"kJ","sugars_100g":0,"fat_100g":0,"saturated-fat_100g":0,"salt_100g":0.02,"sodium_100g":0.008,"proteins_100g":0,"fiber_100g":0,"fruits-vegetables-legumes-estimate-from-ingredients_100g":0,"fruits-vegetables-nuts-estimate-from-ingredients_100g":0},"nutriscore":{"2023":{"category_available":1,"data":{"components":{"negative":[{"id":"energy","points":0,"points_max":10,"unit":"kJ","value":1.4},{"id":"sugars","points":0,"points_max":10,"unit":"g","value":0},{"id":"saturated_fat","points":0,"points_max":10,"unit":"g","value":0},{"id":"salt","points":0,"points_max":20,"unit":"g","value":0.02},{"id":"non_nutritive_sweeteners","points":4,"points_max":4,"unit":"number","value":2}],"positive":[{"id":"proteins","points":0,"points_max":7,"unit":"g","value":0},{"id":"fiber","points":0,"points_max":5,"unit":"g","value":0},{"id":"fruits_vegetables_legumes","points":0,"points_max":6,"unit":"%","value":0}]},"count_proteins":1,"count_proteins_reason":"beverage","is_beverage":1,"is_cheese":0,"is_fat_oil_nuts_seeds":0,"is_red_meat_product":0,"is_water":0,"negative_points":4,"negative_points_max":54,"positive_nutrients":["proteins","fiber","fruits_vegetables_legumes"],"positive_points":0,"positive_points_max":18},"estimated":0,"grade":"c","nutrients_available":1,"nutriscore_applicable":1,"nutriscore_computed":1,"preparation":"as_sold","score":4}}},"3168930003632":{"code":"3168930003632","product_name":"Quaker Oats","brands":"Quaker","categories_tags":["en:plant-based-foods-and-beverages","en:plant-based-foods","en:breakfasts","en:cereals-and-potatoes","en:cereals-and-their-products","en:breakfast-cereals","en:flakes","en:cereal-flakes","en:rolled-flakes","en:rolled-oats"],"nutriments":{"energy-kj_100g":1570,"energy_100g":1570,"energy-kcal_100g":375,"energy_unit":"kJ","sugars_100g":1.1,"fat_100g":8,"saturated-fat_100g":1.5,"salt_100g":0.01,"sodium_100g":0.004,"proteins_100g":11,"fiber_100g":9,"fruits-vegetables-legumes-estimate-from-ingredients_100g":0,"fruits-vegetables-nuts-estimate-from-ingredients_100g":0},"nutriscore":{"2023":{"category_available":1,"data":{"components":{"negative":[{"id":"energy","points":4,"points_max":10,"unit":"kJ","value":1570},{"id":"sugars","points":0,"points_max":15,"unit":"g","value":1.1},{"id":"saturated_fat","points":1,"points_max":10,"unit":"g","value":1.5},{"id":"salt","points":0,"points_max":20,"unit":"g","value":0.01}],"positive":[{"id":"proteins","points":4,"points_max":7,"unit":"g","value":11},{"id":"fiber","points":5,"points_max":5,"unit":"g","value":9},{"id":"fruits_vegetables_legumes","points":0,"points_max":5,"unit":"%","value":0}]},"count_proteins":1,"count_proteins_reason":"negative_points_less_than_11","is_beverage":0,"is_cheese":0,"is_fat_oil_nuts_seeds":0,"is_red_meat_product":0,"is_water":0,"negative_points":5,"negative_points_max":55,"positive_nutrients":["proteins","fiber","fruits_vegetables_legumes"],"positive_points":9,"positive_points_max":17},"estimated":0,"grade":"a","nutrients_available":1,"nutriscore_applicable":1,"nutriscore_computed":1,"preparation":"as_sold","score":-4}}},"3159470005071":{"code":"3159470005071","product_name":"Céréales Extra Pépites Chocolat Noisettes","brands":"Kellogg's, KELLOGG S PRODUITS ALIMENT SAS","categories_tags":["en:plant-based-foods-and-beverages","en:plant-based-foods","en:breakfasts","en:cereals-and-potatoes","en:cereals-and-their-products","en:breakfast-cereals","en:chocolate-cereals","en:crunchy-cereal-clusters","en:cereal-clusters-with-chocolate","en:Aliments d'origine végétale","en:Aliments et boissons à base de végétaux","en:Céréales au chocolat","en:Céréales et dérivés","en:Céréales et pommes de terre","en:Céréales pour petit-déjeuner","en:Petit-déjeuners","en:Pépites de céréales au chocolat","en:Pépites de céréales croustillantes"],"nutriments":{"energy-kj_100g":2076,"energy_100g":2076,"energy-kcal_100g":497,"energy_unit":"kJ","sugars_100g":21,"fat_100g":25,"saturated-fat_100g":12,"salt_100g":0.68,"sodium_100g":0.272,"proteins_100g":8,"fiber_100g":5.8,"fruits-vegetables-legumes-estimate-from-ingredients_100g":0,"fruits-vegetables-nuts-estimate-from-ingredients_100g":3},"nutriscore":{"2023":{"category_available":1,"data":{"components":{"negative":[{"id":"energy","points":6,"points_max":10,"unit":"kJ","value":2076},{"id":"sugars","points":6,"points_max":15,"unit":"g","value":21},{"id":"saturated_fat","points":10,"points_max":10,"unit":"g","value":12},{"id":"salt","points":3,"points_max":20,"unit":"g","value":0.68}],"positive":[{"id":"fiber","points":3,"points_max":5,"unit":"g","value":5.8},{"id":"fruits_vegetables_legumes","points":0,"points_max":5,"unit":"%","value":0}]},"count_proteins":0,"count_proteins_reason":"negative_points_greater_than_or_equal_to_11","is_beverage":0,"is_cheese":0,"is_fat_oil_nuts_seeds":0,"is_red_meat_product":0,"is_water":0,"negative_points":25,"negative_points_max":55,"positive_nutrients":["fiber","fruits_vegetables_legumes"],"positive_points":3,"positive_points_max":10},"estimated":0,"grade":"e","nutrients_available":1,"nutriscore_applicable":1,"nutriscore_computed":1,"preparation":"as_sold","score":22}}},"7622210601988":{"code":"7622210601988","product_name":"Granola L'Original","brands":"LU","categories_tags":["en:snacks","en:sweet-snacks","en:biscuits-and-cakes","en:biscuits-and-crackers","en:biscuits","en:chocolate-biscuits","en:shortbread-cookies","en:chocolate-covered-biscuits","en:digestives-covered-with-chocolate","en:shortbread-cookie-with-chocolate"],"nutriments":{"energy-kj_100g":2058,"energy_100g":2058,"energy-kcal_100g":488,"energy_unit":"kJ","sugars_100g":28,"fat_100g":23,"saturated-fat_100g":12,"salt_100g":1.2,"sodium_100g":0.48,"proteins_100g":5.9,"fiber_100g":3.5,"fruits-vegetables-legumes-estimate-from-ingredients_100g":0,"fruits-vegetables-nuts-estimate-from-ingredients_100g":0},"nutriscore":{"2023":{"category_available":1,"data":{"components":{"negative":[{"id":"energy","points":6,"points_max":10,"unit":"kJ","value":2058},{"id":"sugars","points":8,"points_max":15,"unit":"g","value":28},{"id":"saturated_fat","points":10,"points_max":10,"unit":"g","value":12},{"id":"salt","points":5,"points_max":20,"unit":"g","value":1.2}],"positive":[{"id":"fiber","points":1,"points_max":5,"unit":"g","value":3.5},{"id":"fruits_vegetables_legumes","points":0,"points_max":5,"unit":"%","value":0}]},"count_proteins":0,"count_proteins_reason":"negative_points_greater_than_or_equal_to_11","is_beverage":0,"is_cheese":0,"is_fat_oil_nuts_seeds":0,"is_red_meat_product":0,"is_water":0,"negative_points":29,"negative_points_max":55,"positive_nutrients":["fiber","fruits_vegetables_legumes"],"positive_points":1,"positive_points_max":10},"estimated":0,"grade":"e","nutrients_available":1,"nutriscore_applicable":1,"nutriscore_computed":1,"preparation":"as_sold","score":28}}},"5010477356277":{"code":"5010477356277","product_name":"Granola Amandes Noisettes & Graines","brands":"Jordans","categories_tags":["en:plant-based-foods-and-beverages","en:plant-based-foods","en:breakfasts","en:cereals-and-potatoes","en:cereals-and-their-products","en:breakfast-cereals","en:mueslis","en:breakfast-cereals-rich-in-fibre","en:crunchy-mueslis"],"nutriments":{"energy-kj_100g":1892,"energy_100g":1892,"energy-kcal_100g":451,"energy_unit":"kJ","sugars_100g":2.5,"fat_100g":14.8,"saturated-fat_100g":2.4,"salt_100g":0.03,"sodium_100g":0.012,"proteins_100g":12.6,"fiber_100g":16.1,"fruits-vegetables-legumes-estimate-from-ingredients_100g":25.91,"fruits-vegetables-nuts-estimate-from-ingredients_100g":35.56},"nutriscore":{"2023":{"category_available":1,"data":{"components":{"negative":[{"id":"energy","points":5,"points_max":10,"unit":"kJ","value":1892},{"id":"sugars","points":0,"points_max":15,"unit":"g","value":2.5},{"id":"saturated_fat","points":2,"points_max":10,"unit":"g","value":2.4},{"id":"salt","points":0,"points_max":20,"unit":"g","value":0.03}],"positive":[{"id":"proteins","points":5,"points_max":7,"unit":"g","value":12.6},{"id":"fiber","points":5,"points_max":5,"unit":"g","value":16.1},{"id":"fruits_vegetables_legumes","points":0,"points_max":5,"unit":"%","value":25.9}]},"count_proteins":1,"count_proteins_reason":"negative_points_less_than_11","is_beverage":0,"is_cheese":0,"is_fat_oil_nuts_seeds":0,"is_red_meat_product":0,"is_water":0,"negative_points":7,"negative_points_max":55,"positive_nutrients":["proteins","fiber","fruits_vegetables_legumes"],"positive_points":10,"positive_points_max":17},"estimated":0,"grade":"a","nutrients_available":1,"nutriscore_applicable":1,"nutriscore_computed":1,"preparation":"as_sold","score":-3}}}};
+export const SAMPLE_PRODUCTS = {
+ "49000006346": {
+  "source": "usda",
+  "product": {
+   "fdcId": 2743960,
+   "gtinUpc": "00049000006346",
+   "description": "Coca-Cola Can, 12 fl oz",
+   "brandName": "Coca-Cola",
+   "brandOwner": "Coca-Cola",
+   "brandedFoodCategory": "Non Alcoholic Beverages - Ready to Drink",
+   "servingSize": 355,
+   "servingSizeUnit": "MLT",
+   "householdServingFullText": "1 Can",
+   "ingredients": "CARBONATED WATER, HIGH FRUCTOSE CORN SYRUP, CARAMEL COLOR, PHOSPHORIC ACID, NATURAL FLAVORS, CAFFEINE.",
+   "labelNutrients": {
+    "fat": {
+     "value": 0
+    },
+    "saturatedFat": {
+     "value": 0
+    },
+    "transFat": {
+     "value": 0
+    },
+    "cholesterol": {
+     "value": 0
+    },
+    "sodium": {
+     "value": 46.2
+    },
+    "carbohydrates": {
+     "value": 39
+    },
+    "sugars": {
+     "value": 39
+    },
+    "protein": {
+     "value": 0
+    },
+    "vitaminD": {
+     "value": 0
+    },
+    "calcium": {
+     "value": 0
+    },
+    "iron": {
+     "value": 0
+    },
+    "potassium": {
+     "value": 0
+    },
+    "addedSugar": {
+     "value": 39
+    },
+    "calories": {
+     "value": 138
+    }
+   },
+   "publicationDate": "9/18/2025"
+  }
+ },
+ "49000028911": {
+  "source": "usda",
+  "product": {
+   "fdcId": 2742723,
+   "gtinUpc": "00049000028911",
+   "description": "Diet Coke Fridge Pack Cans, 12 fl oz, 12 Pack",
+   "brandName": "Coca-Cola light/diet Coke",
+   "brandOwner": "Coca-Cola",
+   "brandedFoodCategory": "Non Alcoholic Beverages - Ready to Drink",
+   "servingSize": 355,
+   "servingSizeUnit": "MLT",
+   "householdServingFullText": "1 Can",
+   "ingredients": "CARBONATED WATER, CARAMEL COLOR, ASPARTAME, PHOSPHORIC ACID, POTASSIUM BENZOATE (TO PROTECT TASTE), NATURAL FLAVORS, CITRIC ACID, CAFFEINE.",
+   "labelNutrients": {
+    "fat": {
+     "value": 0
+    },
+    "saturatedFat": {
+     "value": 0
+    },
+    "transFat": {
+     "value": 0
+    },
+    "cholesterol": {
+     "value": 0
+    },
+    "sodium": {
+     "value": 39
+    },
+    "carbohydrates": {
+     "value": 0
+    },
+    "sugars": {
+     "value": 0
+    },
+    "protein": {
+     "value": 0
+    },
+    "vitaminD": {
+     "value": 0
+    },
+    "iron": {
+     "value": 0
+    },
+    "potassium": {
+     "value": 0
+    },
+    "addedSugar": {
+     "value": 0
+    },
+    "calories": {
+     "value": 0
+    }
+   },
+   "publicationDate": "9/18/2025"
+  }
+ },
+ "30000010402": {
+  "source": "usda",
+  "product": {
+   "fdcId": 2723877,
+   "gtinUpc": "00030000010402",
+   "description": "Quaker Oats Old Fashioned 42 Oz",
+   "brandName": "Quaker",
+   "brandOwner": "PepsiCo Inc. Brand Owner",
+   "brandedFoodCategory": "Grains/Flour",
+   "servingSize": 40,
+   "servingSizeUnit": "GRM",
+   "householdServingFullText": "1/2 cup dry (40 g)",
+   "ingredients": "Whole Grain Rolled Oats.",
+   "labelNutrients": {
+    "fat": {
+     "value": 3
+    },
+    "saturatedFat": {
+     "value": 0.5
+    },
+    "transFat": {
+     "value": 0
+    },
+    "cholesterol": {
+     "value": 0
+    },
+    "sodium": {
+     "value": 0
+    },
+    "carbohydrates": {
+     "value": 27
+    },
+    "fiber": {
+     "value": 4
+    },
+    "sugars": {
+     "value": 1
+    },
+    "protein": {
+     "value": 5
+    },
+    "vitaminD": {
+     "value": 0
+    },
+    "calcium": {
+     "value": 20
+    },
+    "iron": {
+     "value": 1.5
+    },
+    "potassium": {
+     "value": 150
+    },
+    "addedSugar": {
+     "value": 0
+    },
+    "calories": {
+     "value": 150
+    }
+   },
+   "publicationDate": "3/20/2025"
+  }
+ },
+ "38000198861": {
+  "source": "usda",
+  "product": {
+   "fdcId": 2525712,
+   "gtinUpc": "00038000198861",
+   "description": "Kellogg's Froot Loops Cereal 10.1oz",
+   "brandName": "Kellogg's",
+   "brandOwner": "Kellogg Company US",
+   "brandedFoodCategory": "Processed Cereal Products",
+   "servingSize": 39,
+   "servingSizeUnit": "GRM",
+   "householdServingFullText": "1 1/3 Cup",
+   "ingredients": "Ingredients: Corn flour blend (whole grain yellow corn flour, degerminated yellow corn flour), sugar, wheat flour, whole grain oat flour, modified food starch, contains 2% or less of vegetable oil (hydrogenated coconut, soybean and/or cottonseed), oat fiber, maltodextrin, salt, soluble corn fiber, natural flavor, red 40, yellow 5, blue 1, yellow 6, BHT for freshness.Vitamins and Minerals: Vitamin C (ascorbic acid), reduced iron, niacinamide, vitamin B6 (pyridoxine hydrochloride), vitamin B2 (riboflavin), vitamin B1 (thiamin hydrochloride), folic acid, vitamin D3, vitamin B12.",
+   "labelNutrients": {
+    "fat": {
+     "value": 1.48
+    },
+    "saturatedFat": {
+     "value": 0.741
+    },
+    "transFat": {
+     "value": 0
+    },
+    "cholesterol": {
+     "value": 0
+    },
+    "sodium": {
+     "value": 206
+    },
+    "carbohydrates": {
+     "value": 34.1
+    },
+    "fiber": {
+     "value": 2.22
+    },
+    "sugars": {
+     "value": 12.2
+    },
+    "protein": {
+     "value": 2.22
+    },
+    "calcium": {
+     "value": 4.68
+    },
+    "iron": {
+     "value": 4.48
+    },
+    "potassium": {
+     "value": 60.4
+    },
+    "addedSugar": {
+     "value": 12
+    },
+    "calories": {
+     "value": 146
+    }
+   },
+   "publicationDate": "4/27/2023"
+  }
+ },
+ "16000264601": {
+  "source": "usda",
+  "product": {
+   "fdcId": 2737862,
+   "gtinUpc": "00016000264601",
+   "description": "Nature Valley Oats and Honey Crunchy Granola Bars",
+   "brandName": "Nature Valley",
+   "brandOwner": "GENERAL MILLS SALES INC.",
+   "brandedFoodCategory": "Processed Cereal Products",
+   "servingSize": 21,
+   "servingSizeUnit": "GRM",
+   "householdServingFullText": "1 bar",
+   "ingredients": "Whole Grain Oats, Sugar, Canola and/or Sunflower Oil, Rice Flour, Honey, Salt, Brown Sugar Syrup, Baking Soda, Soy Lecithin, Natural Flavor.",
+   "labelNutrients": {
+    "fat": {
+     "value": 3.5
+    },
+    "saturatedFat": {
+     "value": 0
+    },
+    "transFat": {
+     "value": 0
+    },
+    "cholesterol": {
+     "value": 0
+    },
+    "sodium": {
+     "value": 69.9
+    },
+    "carbohydrates": {
+     "value": 15
+    },
+    "fiber": {
+     "value": 1.01
+    },
+    "sugars": {
+     "value": 6
+    },
+    "protein": {
+     "value": 2
+    },
+    "vitaminD": {
+     "value": 0
+    },
+    "calcium": {
+     "value": 0
+    },
+    "iron": {
+     "value": 0.5
+    },
+    "potassium": {
+     "value": 0
+    },
+    "addedSugar": {
+     "value": 6.01
+    },
+    "calories": {
+     "value": 100
+    }
+   },
+   "publicationDate": "7/24/2025"
+  }
+ },
+ "28400160148": {
+  "source": "usda",
+  "product": {
+   "fdcId": 1458963,
+   "gtinUpc": "00028400160148",
+   "description": "Lay's Classic Potato Chips 10 Ounce Plastic Bag",
+   "brandName": "Lay's",
+   "brandOwner": "Pepsico Inc.",
+   "brandedFoodCategory": "Snacks",
+   "servingSize": 28,
+   "servingSizeUnit": "g",
+   "householdServingFullText": "None",
+   "ingredients": "Potatoes, Vegetable Oil (Sunflower, Corn and/or Canola Oil), and Salt.",
+   "labelNutrients": {
+    "fat": {
+     "value": 10
+    },
+    "saturatedFat": {
+     "value": 1.5
+    },
+    "transFat": {
+     "value": 0
+    },
+    "cholesterol": {
+     "value": 0
+    },
+    "sodium": {
+     "value": 170
+    },
+    "carbohydrates": {
+     "value": 15
+    },
+    "fiber": {
+     "value": 1.01
+    },
+    "sugars": {
+     "value": 1
+    },
+    "protein": {
+     "value": 2
+    },
+    "calcium": {
+     "value": 0
+    },
+    "iron": {
+     "value": 0.361
+    },
+    "potassium": {
+     "value": 350
+    },
+    "calories": {
+     "value": 160
+    }
+   },
+   "publicationDate": "3/19/2021"
+  }
+ }
+};

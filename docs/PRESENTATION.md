@@ -6,9 +6,9 @@
 |---|---|---|
 | 0:00–0:30 | **Hook.** Hold up two snacks from the vending machine. | "Quick vote: which one is healthier? Hands up for the left… right…" |
 | 0:30–0:50 | **Problem.** | "Nutrition labels have 15 numbers in tiny print. Nobody does that math at a vending machine. My roommate wanted an app that does it for you." |
-| 0:50–2:20 | **Live demo** on your phone, mirrored to the screen. | Scan/type both snacks → grades → verdict. Switch goal to *More protein* and show the answer can change. Then tap **The granola trap**: "This one is literally called *Granola* — it's a cookie. F." |
+| 0:50–2:20 | **Live demo** on your phone, mirrored to the screen. | Scan/type both snacks → grades → verdict. Switch goal to *More protein* and show the answer can change. Then tap **Granola bar vs chips**: "The 'healthy' granola bar wins… with a D." |
 | 2:20–3:10 | **Validation — am I building the right thing?** | Survey results (below) and what you changed because of them. |
-| 3:10–4:10 | **Verification — am I building it right?** | "I checked it against the official grades on 228 real products: 100% on the math, 99.6% end to end." Show the confusion table. Tell the Nesquik or vandalised-Coke story. |
+| 3:10–4:10 | **Verification — am I building it right?** | "I checked it against the official grades on 228 real products: 100% on the math, 99.6% end to end." Show the confusion table. Tell the Nesquik or vandalized-Coke story. |
 | 4:10–4:50 | **Insights.** | 3 lessons (below). |
 | 4:50–5:00 | **Close.** | Reveal the answer to the opening vote. QR code to the app. |
 
@@ -38,9 +38,10 @@ was → I added the placeholder example". If a result surprised you, say so; tha
   deliberate (the database guesses fiber that isn't on the label; FoodGrader won't).
 - **4** real entries refused for impossible data (e.g. 420 g sugar per 100 g).
 - Never more than one grade off, and **never more generous** than the official grade.
-- **141 / 142** US foods get the same grade from USDA's per-100 g data as from the printed label.
-- 40 unit tests including hand-calculated examples, and 18 automated browser tests
-  (including code injection through a product name and a vandalised entry).
+- **141 / 142** US foods get the same grade from the printed label as from USDA's separate
+  per-100 g listing.
+- 41 unit tests including hand-calculated examples, and 18 automated browser tests
+  (including code injection through a product name and a vandalized entry).
 
 ## Insights worth sharing
 
@@ -48,7 +49,7 @@ was → I added the placeholder example". If a result surprised you, say so; tha
    "as prepared", so the app read empty values as zero. Nothing crashed; it was just wrong.
    Only checking against real-world answers caught it. → Rule: *missing data can only make
    a grade worse.*
-2. **Someone vandalised a can of Coke.** Open Food Facts is crowd-edited. Scanning a real Coke
+2. **Someone vandalized a can of Coke.** Open Food Facts is crowd-edited. Scanning a real Coke
    returned an insulting name and 44,092 g of fat per 100 g, and the app graded it anyway.
    Worse, another real Coke entry quietly lists 31.7 g of salt per 100 ml (saltier than
    seawater). → Impossible numbers now mean no grade. Those checks then found 4 more broken
@@ -59,7 +60,10 @@ was → I added the placeholder example". If a result surprised you, say so; tha
    building 228 real test cases, is what made it trustworthy.
 4. **"Healthy" isn't one thing.** An athlete and someone watching blood pressure should get
    different answers about the same yogurt, so the goal picker became a core feature.
-5. **Data coverage is a product decision.** My roommate's snacks mostly weren't found: the open
+5. **Even the government's data had mistakes.** The USDA listed Froot Loops' nutrients twice, and
+   the first set was wrong (20 g of protein per 100 g in Froot Loops?). The app now reads the
+   per-serving label numbers instead, the same ones printed on the box.
+6. **Data coverage is a product decision.** My roommate's snacks mostly weren't found: the open
    database is strongest for European products. Adding the USDA's database as a backup, and
    saving hand-typed labels as "My foods", fixed that. Even then, the two databases disagree
    on some products (a Clif bar is a C in one and a D in the other), because different

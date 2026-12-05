@@ -8,30 +8,177 @@ This page lists only the products bundled with the app and the sample used for t
 If your food isn't found, use **✏️ Enter the label by hand**: it works for any food and is
 saved to **📋 My foods** on your phone.
 
-## Built into the app (work offline)
+## Built into the app (US products, work offline)
 
-**Coke vs Coke Zero**
+**Coke vs Diet Coke**
 
 | Barcode | Product | Brand | Grade |
 |---|---|---|---|
-| 5449000000996 | Coca-Cola Original | COCA-COLA SERVICES SA/NV | F |
-| 5449000133328 | Coca-Cola zero sugar | COCA-COLA SERVICES SA/NV | C |
+| 00049000006346 | Coca-Cola Can | Coca-Cola | F |
+| 00049000028911 | Diet Coke Fridge Pack Cans | Coca-Cola Light/Diet Coke | C |
 
 **Two cereals**
 
 | Barcode | Product | Brand | Grade |
 |---|---|---|---|
-| 3168930003632 | Quaker Oats | Quaker | A |
-| 3159470005071 | Céréales Extra Pépites Chocolat Noisettes | Kellogg's | F |
+| 00030000010402 | Quaker Oats Old Fashioned | Quaker | A |
+| 00038000198861 | Kellogg's Froot Loops Cereal | Kellogg's | D |
 
-**The granola trap**
+**Granola bar vs chips**
 
 | Barcode | Product | Brand | Grade |
 |---|---|---|---|
-| 7622210601988 | Granola L'Original | LU | F |
-| 5010477356277 | Granola Amandes Noisettes & Graines | Jordans | A |
+| 00016000264601 | Nature Valley Oats and Honey Crunchy Granola Bars | Nature Valley | D |
+| 00028400160148 | Lay's Classic Potato Chips | Lay's | F |
 
-## Test sample (235 products, downloaded 2026-12-05)
+## Test sample: US products (142, downloaded 2026-12-05)
+
+| Barcode | Product | Brand | Grade |
+|---|---|---|---|
+| 00036632029614 | Activia Dannon Strawberry, Black Cherry & Peach Probiotic Lowfat Yogurt 24-4 oz. Cups | Activia | B |
+| 00013562138913 | Annie's Gluten Free Birthday Cake Chewy Granola Bar | Annie's | D |
+| 00013562137138 | Annie's Gluten Free Birthday Cake Chewy Granola Bars | Annie's | D |
+| 00016000135406 | Betty Crocker Bisquick Complete Buttermilk Biscuit Mix | Betty Crocker | F |
+| 00016000157606 | Betty Crocker Buttermilk Pancake & Waffle Mix | Betty Crocker | F |
+| 00016000277946 | Betty Crocker Gluten Free Chocolate Chip Cookie Mix | Betty Crocker | F |
+| 00016000457065 | Betty Crocker Sugar Snack Size Cookie Mix | Betty Crocker | F |
+| 00016000172623 | Blueberry Chex Cereal | Chex | D |
+| 00016000238558 | Boo Berry Breakfast Cereal | Boo Berry | D |
+| 10693392004632 | Breakfast Kit Blueberry Muffin Ts | Es Foods | C |
+| 10693392007367 | Breakfast Kit Blueberry Pomegranate Granola Bakes | Es Foods | C |
+| 10693392002973 | Breakfast Kit Cheerios Cereal Bar | Es Foods | C |
+| 10693392007374 | Breakfast Kit Chocolate Cherry Granola Bakes W/Applesauce | Es Foods | C |
+| 10693392004625 | Breakfast Kit Chocolate Chip Muffin Ts | Es Foods | C |
+| 10693392002607 | Breakfast Kit Cinnamon Pop-Tart | Es Foods | C |
+| 10693392002614 | Breakfast Kit Cinnamon Toast Crunch Cereal Bar | Es Foods | C |
+| 10693392005042 | Breakfast Kit Cocoa Puffs Cereal Bar | Es Foods | C |
+| 10693392003017 | Breakfast Kit Fudge Pop-Tart | Es Foods | C |
+| 10693392000153 | Breakfast Kit Golden Grahams | Es Foods | C |
+| 10693392007855 | Breakfast Kit Strawberry Yogurt | Es Foods | C |
+| 10693392007848 | Breakfast Kit Summerberry Yogurt | Es Foods | C |
+| 10693392005332 | Breakfast Kit Trix Cereal Bar | Es Foods | C |
+| 10693392005820 | Breakfast Kit, Strawberry Pop-Tart | Es Foods | C |
+| 00016000136090 | Bugles Churro Crispy Corn Snacks | Bugles | F |
+| 00016000368309 | Bugles Original Crispy Corn Snacks | Bugles | F |
+| 00051000014672 | Campbell's Condensed Split Pea with Ham & Bacon Soup | Campbell's | C |
+| 00020685084713 | Cape Cod Original Potato Chips | Cape Cod | C |
+| 00020685084850 | Cape Cod Original Potato Chips | Cape Cod | D |
+| 00020685001659 | Cape Cod Original Potato Chips | Cape Cod | C |
+| 00020685000744 | Cape Cod Original Potato Chips | Cape Cod | C |
+| 00020685001642 | Cape Cod Original Potato Chips | Cape Cod | C |
+| 00020685002366 | Cape Cod Russet Potato Chips | Cape Cod | D |
+| 00021908142869 | Cascadian Farm Organic Chocolate Chip Cookie Granola | Cascadian Farm | D |
+| 00021908133133 | Cascadian Farm Organic Cinnamon Raisin Granola | Cascadian Farm | D |
+| 00021908139067 | Cascadian Farm Organic Fruit and Nut Family Size Granola | Cascadian Farm | C |
+| 00021908135748 | Cascadian Farm Organic Honey Cashew Protein Grains Granola | Cascadian Farm | D |
+| 00021908133157 | Cascadian Farm Organic No Added Sugar Coconut Cashew Granola | Cascadian Farm | D |
+| 00021908133218 | Cascadian Farm Organic Oats and Honey Granola | Cascadian Farm | C |
+| 00016000186590 | Cheerios Cereal Pouch | Cheerios | C |
+| 00016000233911 | Cheerios Granola Apple Cinnamon Cereal | Cheerios | D |
+| 00016000233935 | Cheerios Honey Nut Granola | Cheerios | D |
+| 00016000151284 | Cocoa Puffs Cereal | Cocoa Puffs | D |
+| 00016000169395 | Cocoa Puffs Cereal | Cocoa Puffs | D |
+| 00016000163997 | Cocoa Puffs Cereal | Cocoa Puffs | D |
+| 00050000650934 | Coffee Mate Natural Bliss Brown Sugar Oat Milk Liquid Creamer | Coffee-Mate | D |
+| 00016000238541 | Count Chocula Breakfast Cereal | Count Chocula | D |
+| 00036632002518 | Dannon Classic All Natural Plain Nonfat Yogurt | Dannon | A |
+| 00732153125247 | Epic Chicken Sriracha Bars | Epic Provisions | F |
+| 00732153125230 | Epic Chicken Sriracha Bars | Epic Provisions | F |
+| 00016000423657 | Fiber One Oats and Chocolate Chewy Granola Bars Mega Pack | Fiber One | C |
+| 00016000281660 | Fiber One Oats and Chocolate Chewy Granola Bars Value Pack | Fiber One | C |
+| 00016000238565 | Franken Berry Breakfast Cereal | Franken Berry | D |
+| 00070470492032 | Go-Gurt Berry and Strawberry Low Fat Yogurt Tubes | Go-Gurt | B |
+| 00070470137681 | Go-Gurt Berry Low Fat Yogurt Tubes | Go-Gurt | B |
+| 00014100055501 | Goldfish Cinnamon Roll Grahams | Pepperidge Farm | D |
+| 00014100054795 | Goldfish Grahams Elf Maple Syrup Crackers | Pepperidge Farm | F |
+| 00014100055464 | Goldfish Grahams Strawberry Shortcake Flavored Crackers | Pepperidge Farm | F |
+| 00014100056676 | Goldfish Snoopy' Peppermint Cocoa Grahams | Pepperidge Farm | D |
+| 00027000852507 | Hunts No Salt Added Tomato Sauce, Perfect for Soups & Pasta Sauces | Hunt's | A |
+| 00027000001059 | Hunts No Salt Added Tomato Sauce, Perfect for Soups & Pasta Sauces | Hunt's | A |
+| 00027000608999 | Hunts No Salt Added Tomato Sauce, Perfect for Soups & Pasta Sauces | Hunt's | A |
+| 00027000390078 | Hunts No Salt Added Tomato Sauce, Perfect for Soups & Pasta Sauces | Hunt's | A |
+| 00027000391037 | Hunts Tomato Sauce with Basil, Garlic and Oregano, Perfect for Soups & Pasta Sauces | Hunt's | C |
+| 00027000393208 | Hunts Tomato Sauce, Perfect for Soups, Pizza & Pasta Sauces | Hunt's | C |
+| 00027000009901 | Hunts Tomato Sauce, Perfect for Soups, Pizza & Pasta Sauces | Hunt's | C |
+| 00027000390238 | Hunts Tomato Sauce, Perfect for Soups, Pizza & Pasta Sauces | Hunt's | C |
+| 00027000608982 | Hunts Tomato Sauce, Perfect for Soups, Pizza & Pasta Sauces | Hunt's | C |
+| 00027000390054 | Hunts Tomato Sauce, Perfect for Soups, Pizza & Pasta Sauces | Hunt's | C |
+| 00027000390146 | Hunts Tomato Sauce, Perfect for Soups, Pizza and Pasta Sauces | Hunt's | C |
+| 00027000391044 | Hunts Tomato Sauce, Roasted Garlic, Perfect for Soups & Pasta Sauces | Hunt's | C |
+| 00041200104525 | Jays Bbq Flavored Potato Chips | Jays | F |
+| 00041200033689 | Jays Bbq Potato Chips | Jays | F |
+| 00041200034150 | Jays Bbq Potato Chips | Jays | F |
+| 00041200034174 | Jays Curly Waves Potato Chips | Jays | D |
+| 00041200033672 | Jays Hot Stuff Potato Chips | Jays | F |
+| 00041200033719 | Jays Original Potato Chips | Jays | D |
+| 00041200034143 | Jays Original Potato Chips | Jays | D |
+| 00041200034181 | Jays Original Potato Chips | Jays | D |
+| 00041200104532 | Jays Original Potato Chips | Jays | D |
+| 00041200097940 | Jays Unsalted Potato Chips | Jays | D |
+| 00018627030010 | Kashi Chewy Bars Honey Almond Flax | Kashi | C |
+| 00084114113917 | Kettle Brand Barbeque Potato Chips | Kettle Foods | C |
+| 00084114902238 | Kettle Brand Jalapeno Potato Chips | Kettle Foods | D |
+| 00084114112729 | Kettle Brand Jalapeno Potato Chips | Kettle Foods | D |
+| 00084114903167 | Kettle Brand Jalapeno Potato Chips | Kettle Foods | D |
+| 00084114114464 | Kettle Brand Sour Cream & Onion Potato Chips | Kettle Foods | C |
+| 00041200098916 | Krunchers Original Potato Chips | Krunchers | D |
+| 00044300121133 | La Choy Beef Chow Mein with Sauce & Asian-Style Vegetables | La Choy | C |
+| 00036632004680 | Light + Fit Dannon | Light + Fit | A |
+| 00036632004185 | Light + Fit Dannon | Light + Fit | A |
+| 00036632037336 | Light + Fit Dannon Greek Vanilla Nonfat Yogurt | Light + Fit | A |
+| 10693392008067 | Meal Kit Summerberry Yogurt | Es Foods | C |
+| 00016000237360 | Morning Summit Tropical Mango Granola Mega Pack | Morning Summit | F |
+| 00074780515504 | Mpe Flavored Water Per Unflavored Tr+F Pet | Maison Perrier | B |
+| 90033900800800 | Naturally Cherrywood Smoked Boneless, Ham, Half, Flat Glazing, Water Added, 2/8.5 Lb. Avg, Fully Cooked, Certified Gluten-Free | Jones Dairy Farm | D |
+| 00016000188914 | Nature Valley Balanced Sugar Vanilla Almond Granola | Nature Valley | B |
+| 00016000295704 | Nature Valley Crunchy Apple Crisp Granola Bars | Nature Valley | D |
+| 00016000189768 | Nature Valley Crunchy Peanut Butter Granola Bars | Nature Valley | D |
+| 00036632037091 | Oikos Dannon Greek Fruit on the Bottom Black Cherry, Strawberry & Blueberry Nonfat Yogurt 12-5.3 oz. Cups | Oikos | A |
+| 10041565149626 | Pace Medium Picante Sauce | Pace | C |
+| 00041565000197 | Pace Picante Hot Sauce | Pace | C |
+| 00041565000296 | Pace Picante Hot Sauce | Pace | C |
+| 00014100095408 | Pepperidge Farm Snowball Citrus Flavored Cookies | Pepperidge Farm | F |
+| 00085541134599 | Pizza, Self-Rising Breakfast, 16" | Nardone Bros. | D |
+| 00016000169692 | Reese's Puffs Cereal | Reese's | F |
+| 00016000122222 | Reese's Puffs Peanut Butter and Chocolate Whole Grain Breakfast Cereal | Reese's | F |
+| 00016000473218 | Reese's Puffs Peanut Butter and Chocolate Whole Grain Breakfast Cereal Bag | Reese's | F |
+| 00036632077349 | Silk Blueberry Greek Style Coconutmilk Yogurt Alternative | Silk | C |
+| 00859241007305 | Simply Sheep Milk Yogurt Blueberry Pomegranate | Simply Sheep | C |
+| 00859241007565 | Simply Sheep Milk Yogurt Forest Berry | Simply Sheep | C |
+| 00859241007312 | Simply Sheep Milk Yogurt Honey Fig | Simply Sheep | C |
+| 00859241007329 | Simply Sheep Milk Yogurt Peach Mango | Simply Sheep | C |
+| 00859241007336 | Simply Sheep Milk Yogurt Tahitian Vanilla | Simply Sheep | C |
+| 00049508250067 | Snack Factory Gluten Free Pretzels | Snack Factory | F |
+| 00049508252306 | Snack Factory Original Pretzels | Snack Factory | D |
+| 00049508001201 | Snack Factory Original Pretzels | Snack Factory | D |
+| 00049508001409 | Snack Factory Original Pretzels | Snack Factory | D |
+| 00049508006008 | Snack Factory Original Pretzels | Snack Factory | D |
+| 00049508250753 | Snack Factory Original Pretzels | Snack Factory | D |
+| 00077975088074 | Snyder's of Hanover Gluten Free 100 Calorie Pretzels | Snyders of Hanover | F |
+| 00077975087558 | Snyder's of Hanover Original Pretzels | Snyders of Hanover | D |
+| 00077975094242 | Snyder's of Hanover Sea Salt Pretzels | Snyders of Hanover | D |
+| 00077975080030 | Snyder's of Hanover Sourdough Hard Pretzels | Snyders of Hanover | D |
+| 00077975022757 | Snyder's of Hanover Sourdough Pretzels | Snyders of Hanover | D |
+| 00744473000142 | So Delicious Cultured Plain Yogurt | So Delicious | C |
+| 00021900982371 | Tom's Dill Pickle Potato Chips | Toms | D |
+| 00021900982654 | Tom's Original Potato Chips | Toms | D |
+| 00021900982340 | Tom's Original Potato Chips | Toms | D |
+| 00021900982357 | Tom's Vinegar and Salt Potato Chips | Toms | F |
+| 00036632039033 | Too Good Mixed Berry Greek Yogurt | Too Good & Co. | A |
+| 00036632039040 | Too Good Vanilla Greek Yogurt | Too Good & Co. | A |
+| 00036632039200 | Too Good Vanilla Lowfat Greek Yogurt | Too Good & Co. | A |
+| 00051000288721 | V8 Deliciously Green 100% Fruit and Vegetable Juice | V8 | D |
+| 00051000286055 | V8 Deliciously Green Beverage | V8 | D |
+| 00051000288592 | V8 Deliciously Green Beverage | V8 | D |
+| 00041800301232 | Welch's | Welchs | F |
+| 00041800303557 | Welch's | Welchs | F |
+| 00041800706327 | Welch's | Welchs | C |
+| 00016000234222 | Wilde Terra Triple Berry No Added Sugar Granola | Wilde Terra | D |
+| 00046675013518 | Yocrunch Vanilla Lowfat Yogurt with M&M's 4-4 oz. Cups | Yocrunch | B |
+| 00046675013266 | Yocrunch Vanilla Lowfat Yogurt with Snickers Pieces 4-4 oz. Cups | Yocrunch | B |
+| 00070470220031 | Yoplait Original Mixed Berry Peach Strawberry Yogurt | Yoplait | C |
+
+## Test sample: European products (235, downloaded 2026-12-05)
 
 Type any of these barcodes into the app to look it up live.
 
