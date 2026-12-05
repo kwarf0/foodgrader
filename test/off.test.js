@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { productFromOff, categoryFromOff, fetchProduct, preparationFromOff } from '../js/off.js';
+import { productFromOff, categoryFromOff, fetchProduct, preparationFromOff, normalizeBarcode, checkDigit } from '../js/off.js';
 
 test('reads per-100 g values and converts sodium to salt when salt is missing', () => {
   const food = productFromOff({
@@ -58,4 +58,24 @@ test('fetchProduct gives friendly errors', async () => {
     fetchProduct('012345678905', fakeFetch(200, { status: 1, product: { product_name: 'Empty', nutriments: {} } })),
     /no nutrition facts.*by hand/,
   );
+});
+
+test('check digits match real barcodes', () => {
+  assert.equal(checkDigit('04900000634'), '6'); // Coca-Cola can, UPC-A 049000006346
+  assert.equal(checkDigit('544900000099'), '6'); // Coca-Cola, EAN-13 5449000000996
+});
+
+test('short can barcodes typed as 6 middle digits are completed', () => {
+  // A Coke can prints "0 496340 6". Typing just 496340 used to find a vandalised entry.
+  assert.equal(normalizeBarcode('496340'), '04963406');
+  assert.equal(normalizeBarcode('0496340'), '04963406');
+  assert.equal(normalizeBarcode('04963406'), '04963406'); // already complete
+  assert.equal(normalizeBarcode('5449000000996'), '5449000000996'); // EAN-13 untouched
+});
+
+test('fetchProduct looks up the completed barcode', async () => {
+  let url;
+  const product = { product_name: 'Coke Original Taste', nutriments: { sugars_100g: 11, 'energy-kj_100g': 165 } };
+  await fetchProduct('496340', async (u) => { url = u; return { status: 200, ok: true, json: async () => ({ status: 1, product }) }; });
+  assert.match(url, /product\/04963406\.json/);
 });

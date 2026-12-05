@@ -1,5 +1,5 @@
 import { GOALS, gradeFood, compareFoods, fromServingLabel } from './grader.js';
-import { fetchProduct, productFromOff } from './off.js';
+import { fetchProduct, productFromOff, normalizeBarcode } from './off.js';
 import { SAMPLE_PAIRS, SAMPLE_PRODUCTS } from './samples.js';
 
 const state = {
@@ -185,7 +185,7 @@ function render() {
 
 // -------------------------------------------------------------- actions ----
 async function lookup(key, barcode) {
-  const code = String(barcode || '').replace(/\D/g, '');
+  const code = normalizeBarcode(barcode || '');
   state.errors[key] = '';
   if (SAMPLE_PRODUCTS[code]) { // bundled: works offline
     state.slots[key] = { input: productFromOff(SAMPLE_PRODUCTS[code]), source: 'off' };

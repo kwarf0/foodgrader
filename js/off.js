@@ -107,10 +107,44 @@ export function officialNutriScore(product) {
   return { grade: ns.grade.toUpperCase(), score: ns.score };
 }
 
+/** GS1 check digit for a string of digits (UPC/EAN). */
+export function checkDigit(digits) {
+  let sum = 0;
+  for (let i = 0; i < digits.length; i++) {
+    // Weight 3 on every other digit, counting from the right of the body.
+    sum += Number(digits[digits.length - 1 - i]) * (i % 2 === 0 ? 3 : 1);
+  }
+  return String((10 - (sum % 10)) % 10);
+}
+
+/** Expand a 6-digit UPC-E body (plus number system) to the 11 UPC-A digits before the check digit. */
+function upcEToUpcABody(ns, body) {
+  const [d1, d2, d3, d4, d5, d6] = body;
+  if ('012'.includes(d6)) return `${ns}${d1}${d2}${d6}0000${d3}${d4}${d5}`;
+  if (d6 === '3') return `${ns}${d1}${d2}${d3}00000${d4}${d5}`;
+  if (d6 === '4') return `${ns}${d1}${d2}${d3}${d4}00000${d5}`;
+  return `${ns}${d1}${d2}${d3}${d4}${d5}0000${d6}`;
+}
+
+/**
+ * Small cans and bottles carry short UPC-E barcodes printed as "0 496340 6".
+ * People often type only the big middle digits; complete them so the lookup
+ * finds the real product instead of a different (possibly junk) entry.
+ */
+export function normalizeBarcode(barcode) {
+  const code = String(barcode).replace(/\D/g, '');
+  if (code.length === 6) return `0${code}${checkDigit(upcEToUpcABody('0', code))}`;
+  if (code.length === 7 && '01'.includes(code[0])) {
+    return `${code}${checkDigit(upcEToUpcABody(code[0], code.slice(1)))}`;
+  }
+  return code;
+}
+
 /** Look a barcode up. Throws a friendly Error if it can't be found. */
 export async function fetchProduct(barcode, fetchImpl = globalThis.fetch) {
-  const code = String(barcode).replace(/\D/g, '');
-  if (code.length < 6) throw new Error('That barcode looks too short — check the digits.');
+  const typed = String(barcode).replace(/\D/g, '');
+  if (typed.length < 6) throw new Error('That barcode looks too short — check the digits.');
+  const code = normalizeBarcode(typed);
   const url = `https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=${OFF_FIELDS}`;
   let res;
   try {
