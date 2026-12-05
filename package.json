@@ -1,0 +1,14 @@
+{
+  "name": "foodgrader",
+  "version": "1.0.0",
+  "description": "Scan two foods, get an A-F health grade for your goal, and see which one to buy.",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "report": "node scripts/agreement-report.mjs",
+    "e2e": "node test-e2e/app.e2e.mjs",
+    "start": "python3 -m http.server 8080"
+  },
+  "license": "MIT"
+}
