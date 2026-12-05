@@ -14,9 +14,11 @@ The official input values were fed through FoodGrader's own threshold tables and
 ## Level 2 — full app pipeline
 
 Starting from each product's raw nutrition facts, exactly as the app does after a barcode scan.
+4 products were refused because their data is impossible (listed below);
+the rest were graded.
 
-- Same grade: **227 / 228 (99.6%)**
-- Within one grade: **228 / 228 (100.0%)**
+- Same grade: **223 / 224 (99.6%)**
+- Within one grade: **224 / 224 (100.0%)**
 
 Official grade (rows) vs. FoodGrader's grade (columns; E is shown as F in the app):
 
@@ -24,13 +26,23 @@ Official grade (rows) vs. FoodGrader's grade (columns; E is shown as F in the ap
 |---|---|---|---|---|---|
 | **A** | 66 | · | · | · | · |
 | **B** | · | 38 | · | · | · |
-| **C** | · | · | 68 | · | · |
-| **D** | · | · | · | 22 | 1 |
+| **C** | · | · | 65 | · | · |
+| **D** | · | · | · | 21 | 1 |
 | **E** | · | · | · | · | 33 |
 
 ### Every disagreement
 
 - **La gâche tranchée** (3587220002252): official D (score 18), ours F (score 19)
+
+### Refused: impossible data in the database
+
+Open Food Facts is crowd-edited, like Wikipedia, so some entries contain typos or vandalism.
+The official Nutri-Score still graded these; FoodGrader refuses and asks for the real label.
+
+- **Chicorée soluble nature** (3067140013120), official D: Sugar is 420 g per 100 g — more than the food weighs. Fiber is 640 g per 100 g — more than the food weighs. 6195 kcal per 100 g is more than pure fat (900 kcal).
+- **غلال القمح** (6111242102002), official C: The fat, protein and sugar alone have 71 kcal, but the label says 1 kcal.
+- **Tendre nature** (6111242102781), official C: The fat, protein and sugar alone have 98 kcal, but the label says 1 kcal.
+- **Danup fraise** (6111032004448), official C: The fat, protein and sugar alone have 41 kcal, but the label says 14 kcal.
 
 Why "La gâche tranchée" (a sliced brioche) differs: its label lists no fiber. Open Food Facts
 *estimates* fiber from the ingredient list (3.9 g); FoodGrader deliberately counts unlisted
@@ -45,5 +57,13 @@ pushes the score from 18 (D) to 19 (F).
    safety rule — if sugar, saturated fat, salt or calories are missing, refuse to grade.
 2. **Plain water refused.** The new safety rule then refused bottled water (no nutrition
    facts at all). Water is always an A, so it is exempt.
-3. **Nuts/fats category.** These are scored on calories *from saturated fat*, so total calories
+3. **Vandalised and mistyped entries were graded.** A Coca-Cola entry renamed to an insult,
+   with 44,092 g of fat per 100 g, still got a grade. Another real Coke can entry
+   (049000006346) says 31.7 g of salt per 100 ml — saltier than seawater, but believable at
+   a glance. Fix: impossibility checks (more than 100 g per 100 g, more calories than pure
+   fat, saturated fat above total fat, salty drinks, calories too low for the fat, protein
+   and sugar listed). Such entries get no grade, their name is hidden, and the app offers
+   manual entry and a link to correct the entry. The checks then flagged 4 more bad
+   entries in the sample that the official system had graded anyway.
+4. **Nuts/fats category.** These are scored on calories *from saturated fat*, so total calories
    must not be required for them.

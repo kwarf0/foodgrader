@@ -28,14 +28,20 @@ nutrient count double (e.g. *Cut sugar*: sugar points ×2).
 **Safety rule:** missing data can only make a grade *worse*. If a label is missing sugar,
 saturated fat, salt or calories, FoodGrader refuses to grade instead of guessing.
 
+**Bad-data rule:** Open Food Facts is crowd-edited, so entries can be mistyped or vandalised.
+Impossible numbers (more than 100 g of something per 100 g, more calories than pure fat,
+a drink saltier than seawater, ...) mean no grade: the app hides the entry's name, asks you
+to type the label in, and links to the entry so it can be fixed.
+
 ## Verification
 
 | Check | Result |
 |---|---|
 | Scoring logic vs. official Nutri-Score, 228 real products | **228/228 (100%)** |
-| Full pipeline from raw nutrition facts | **227/228 (99.6%)**, never more than one grade off, never more generous than official |
-| Unit tests (thresholds, edge cases, goals, label conversion, safety) | `npm test` — 27 tests |
-| Browser end-to-end tests (demo, goals, scanning, errors, XSS, manual entry) | `npm run e2e` — 11 checks |
+| Full pipeline from raw nutrition facts | **223/224 (99.6%)** graded products match, never more than one grade off, never more generous than official |
+| Bad data caught | 4 real entries with impossible numbers refused (the official system graded them anyway) |
+| Unit tests (thresholds, edge cases, goals, label conversion, safety) | `npm test` — 29 tests |
+| Browser end-to-end tests (demo, goals, lookups, errors, code injection, vandalised entries, manual entry) | `npm run e2e` — 14 checks |
 
 Details, including every disagreement and the bugs the checks caught:
 [docs/verification-report.md](docs/verification-report.md).

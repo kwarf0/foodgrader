@@ -122,6 +122,9 @@ input[type="number"], input:not([type]), input[inputmode] {
 .bars li.off { opacity: 0.45; }
 .warn { background: #fff7e6; border: 1px solid #f5d9a8; border-radius: 10px; padding: 8px 10px; font-size: 0.85rem; margin: 0; }
 .warn ul { margin: 0; padding-left: 18px; }
+.warn.problem { background: #fdecea; border-color: #f3b8b0; }
+.warn.problem ul { margin-top: 4px; }
+a.btn { display: inline-block; text-decoration: underline; }
 
 /* Verdict */
 .verdict {

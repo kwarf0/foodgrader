@@ -30,6 +30,8 @@ The official input values were fed through FoodGrader's own threshold tables and
 ## Level 2 — full app pipeline
 
 Starting from each product's raw nutrition facts, exactly as the app does after a barcode scan.
+${r.pipeline.flagged.length} products were refused because their data is impossible (listed below);
+the rest were graded.
 
 - Same grade: **${r.pipeline.gradeMatch} / ${r.pipeline.total} (${pct(r.pipeline.gradeMatch, r.pipeline.total)})**
 - Within one grade: **${r.pipeline.withinOne} / ${r.pipeline.total} (${pct(r.pipeline.withinOne, r.pipeline.total)})**
@@ -44,6 +46,13 @@ ${rows.join('\n')}
 
 ${r.pipeline.mismatches.length ? r.pipeline.mismatches.map((m) => `- **${m.name || m.code}** (${m.code}): official ${m.official.grade} (score ${m.official.score}), ours ${m.ours.grade ?? 'not graded'}${m.ours.score != null ? ` (score ${m.ours.score})` : ''}`).join('\n') : '- None.'}
 
+### Refused: impossible data in the database
+
+Open Food Facts is crowd-edited, like Wikipedia, so some entries contain typos or vandalism.
+The official Nutri-Score still graded these; FoodGrader refuses and asks for the real label.
+
+${r.pipeline.flagged.map((f) => `- **${f.name || f.code}** (${f.code}), official ${f.official.grade}: ${f.reasons.join(' ')}`).join('\n') || '- None.'}
+
 Why "La gâche tranchée" (a sliced brioche) differs: its label lists no fiber. Open Food Facts
 *estimates* fiber from the ingredient list (3.9 g); FoodGrader deliberately counts unlisted
 fiber as zero, because missing data must never make a food look healthier. That one point
@@ -57,7 +66,15 @@ pushes the score from 18 (D) to 19 (F).
    safety rule — if sugar, saturated fat, salt or calories are missing, refuse to grade.
 2. **Plain water refused.** The new safety rule then refused bottled water (no nutrition
    facts at all). Water is always an A, so it is exempt.
-3. **Nuts/fats category.** These are scored on calories *from saturated fat*, so total calories
+3. **Vandalised and mistyped entries were graded.** A Coca-Cola entry renamed to an insult,
+   with 44,092 g of fat per 100 g, still got a grade. Another real Coke can entry
+   (049000006346) says 31.7 g of salt per 100 ml — saltier than seawater, but believable at
+   a glance. Fix: impossibility checks (more than 100 g per 100 g, more calories than pure
+   fat, saturated fat above total fat, salty drinks, calories too low for the fat, protein
+   and sugar listed). Such entries get no grade, their name is hidden, and the app offers
+   manual entry and a link to correct the entry. The checks then flagged 4 more bad
+   entries in the sample that the official system had graded anyway.
+4. **Nuts/fats category.** These are scored on calories *from saturated fat*, so total calories
    must not be required for them.
 `;
 

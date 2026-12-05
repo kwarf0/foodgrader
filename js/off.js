@@ -85,6 +85,7 @@ export function productFromOff(product) {
   return {
     name: name || (brand ? `${brand} product` : `Product ${product?.code || ''}`.trim()),
     brand: brand || null,
+    code: product?.code || null,
     category: categoryFromOff(product),
     energyKj,
     sugars: n(nm.sugars_100g),
@@ -121,7 +122,7 @@ export async function fetchProduct(barcode, fetchImpl = globalThis.fetch) {
   if (!res.ok) throw new Error(`Food database error (${res.status}). Try again in a moment.`);
   const data = await res.json();
   if (data.status === 0 || !data.product) throw new Error(`No product found for barcode ${code}.`);
-  const p = data.product;
+  const p = { code, ...data.product };
   const food = productFromOff(p);
   if (food.energyKj == null && food.sugars == null) {
     throw new Error(`"${p.product_name || code}" has no nutrition facts in the database yet. Enter the label by hand.`);

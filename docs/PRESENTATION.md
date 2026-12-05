@@ -8,7 +8,7 @@
 | 0:30–0:50 | **Problem.** | "Nutrition labels have 15 numbers in tiny print. Nobody does that math at a vending machine. My roommate wanted an app that does it for you." |
 | 0:50–2:20 | **Live demo** on your phone, mirrored to the screen. | Scan/type both snacks → grades → verdict. Switch goal to *More protein* and show the answer can change. Then tap **The granola trap**: "This one is literally called *Granola* — it's a cookie. F." |
 | 2:20–3:10 | **Validation — am I building the right thing?** | Survey results (below) and what you changed because of them. |
-| 3:10–4:10 | **Verification — am I building it right?** | "I checked it against the official grades on 228 real products: 100% on the math, 99.6% end to end." Show the confusion table. Tell the Nesquik bug story. |
+| 3:10–4:10 | **Verification — am I building it right?** | "I checked it against the official grades on 228 real products: 100% on the math, 99.6% end to end." Show the confusion table. Tell the Nesquik or vandalised-Coke story. |
 | 4:10–4:50 | **Insights.** | 3 lessons (below). |
 | 4:50–5:00 | **Close.** | Reveal the answer to the opening vote. QR code to the app. |
 
@@ -34,11 +34,12 @@ was → I added the placeholder example". If a result surprised you, say so; tha
 ## Verification (already done — numbers from `npm run report`)
 
 - **228 / 228** official scores reproduced exactly from the official inputs.
-- **227 / 228** grades match starting from raw label data; the 1 difference is deliberate
-  (the database guesses fiber that isn't on the label; FoodGrader won't).
+- **223 / 224** graded products match starting from raw label data; the 1 difference is
+  deliberate (the database guesses fiber that isn't on the label; FoodGrader won't).
+- **4** real entries refused for impossible data (e.g. 420 g sugar per 100 g).
 - Never more than one grade off, and **never more generous** than the official grade.
-- 27 unit tests including hand-calculated examples, and 11 automated browser tests
-  (including an attempt to inject code through a product name).
+- 29 unit tests including hand-calculated examples, and 14 automated browser tests
+  (including code injection through a product name and a vandalised entry).
 
 ## Insights worth sharing
 
@@ -46,12 +47,18 @@ was → I added the placeholder example". If a result surprised you, say so; tha
    "as prepared", so the app read empty values as zero. Nothing crashed; it was just wrong.
    Only checking against real-world answers caught it. → Rule: *missing data can only make
    a grade worse.*
-2. **AI writes the code fast; knowing what "right" means is the human job.** Building the app
+2. **Someone vandalised a can of Coke.** Open Food Facts is crowd-edited. Scanning a real Coke
+   returned an insulting name and 44,092 g of fat per 100 g, and the app graded it anyway.
+   Worse, another real Coke entry quietly lists 31.7 g of salt per 100 ml (saltier than
+   seawater). → Impossible numbers now mean no grade. Those checks then found 4 more broken
+   entries that the official system had graded without complaint.
+   *Tip: show a screenshot of this, not the live entry; it may have been fixed by then.*
+3. **AI writes the code fast; knowing what "right" means is the human job.** Building the app
    took an afternoon. Deciding what to compare it against (the official Nutri-Score), and
    building 228 real test cases, is what made it trustworthy.
-3. **"Healthy" isn't one thing.** An athlete and someone watching blood pressure should get
+4. **"Healthy" isn't one thing.** An athlete and someone watching blood pressure should get
    different answers about the same yogurt, so the goal picker became a core feature.
-4. **Data coverage is a product decision.** The open database is strongest for European
+5. **Data coverage is a product decision.** The open database is strongest for European
    products, so typing in the label by hand had to be a first-class feature.
 
 ## Demo checklist

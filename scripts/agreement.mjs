@@ -8,7 +8,7 @@
 //                   Mismatches here come from data handling (missing fiber,
 //                   fruit % estimates, category detection, ...).
 
-import { gradeFood } from '../js/grader.js';
+import { gradeFood, gradeFromScore } from '../js/grader.js';
 import { productFromOff, officialNutriScore, categoryFromOff } from '../js/off.js';
 
 const toLetter = (g) => (g === 'F' ? 'E' : g);
@@ -41,25 +41,26 @@ export function inputFromOfficialComponents(product) {
 export function agreement(products) {
   const graded = products.filter((p) => officialNutriScore(p));
   const logic = { total: 0, gradeMatch: 0, scoreMatch: 0, mismatches: [] };
-  const pipeline = { total: 0, gradeMatch: 0, withinOne: 0, mismatches: [] };
+  // flagged: products the app refuses to grade because their data is missing or impossible.
+  const pipeline = { total: 0, gradeMatch: 0, withinOne: 0, mismatches: [], flagged: [] };
   const confusion = {}; // official -> ours (pipeline)
 
   for (const p of graded) {
     const official = officialNutriScore(p);
 
+    // Pure math check: score and band, even if the input data itself is implausible.
     const l = gradeFood(inputFromOfficialComponents(p), 'general');
     logic.total++;
-    if (toLetter(l.grade) === official.grade) logic.gradeMatch++;
+    if (toLetter(gradeFromScore(l.nutriScore, l.food.category)) === official.grade) logic.gradeMatch++;
     if (l.nutriScore === official.score) logic.scoreMatch++;
     else logic.mismatches.push({ code: p.code, name: p.product_name, official, ours: { grade: l.grade, score: l.nutriScore } });
 
     const r = gradeFood(productFromOff(p), 'general');
-    pipeline.total++;
-    if (!r.grade) { // app refuses to grade (missing data) — safe, but not a match
-      pipeline.refused = (pipeline.refused || 0) + 1;
-      pipeline.mismatches.push({ code: p.code, name: p.product_name, official, ours: { grade: null, missing: r.missing } });
+    if (!r.grade) {
+      pipeline.flagged.push({ code: p.code, name: p.product_name, official, reasons: [...r.missing.map((m) => `missing ${m}`), ...r.problems] });
       continue;
     }
+    pipeline.total++;
     const ours = toLetter(r.grade);
     if (ours === official.grade) pipeline.gradeMatch++;
     if (Math.abs(ours.charCodeAt(0) - official.grade.charCodeAt(0)) <= 1) pipeline.withinOne++;

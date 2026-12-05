@@ -91,16 +91,26 @@ function fruitVegPoints(percent, isBeverage) {
   return 0;
 }
 
+const FIELD_LABELS = {
+  energyKj: 'Calories', sugars: 'Sugar', fat: 'Total fat', saturatedFat: 'Saturated fat',
+  salt: 'Salt', proteins: 'Protein', fiber: 'Fiber', fruitVegPercent: 'Fruit/veg %',
+};
+
 /**
  * Validate and normalise a nutrition record (all values per 100 g / 100 ml).
- * Returns { food, warnings }.
+ * Returns { food, warnings, missing, problems }.
+ *   missing  – key nutrients not given (no grade: a 0 would flatter the food)
+ *   problems – physically impossible values (no grade: the data is wrong,
+ *              e.g. a typo or a vandalised database entry)
  */
 export function normalize(input) {
   const warnings = [];
+  const problems = [];
   const num = (v) => (v === '' || v == null || Number.isNaN(Number(v)) ? null : Number(v));
   const food = {
     name: input.name || 'Unnamed food',
     brand: input.brand || null,
+    code: input.code || null,
     preparation: input.preparation || 'as_sold',
     category: CATEGORIES.includes(input.category) ? input.category : 'food',
     energyKj: num(input.energyKj),
@@ -126,21 +136,36 @@ export function normalize(input) {
   for (const [key, label] of [['proteins', 'Protein'], ['fiber', 'Fiber']]) {
     if (food[key] == null) warnings.push(`${label} not listed, so it earns no bonus points.`);
   }
-  for (const key of Object.keys(food)) {
-    if (typeof food[key] === 'number' && food[key] < 0) warnings.push(`Negative ${key} is impossible — check the label.`);
+
+  // Impossibility checks. Anything here means the numbers cannot be real.
+  const v = (k) => food[k] ?? 0;
+  for (const key of Object.keys(FIELD_LABELS)) {
+    if (food[key] != null && food[key] < 0) problems.push(`${FIELD_LABELS[key]} is negative.`);
   }
-  // Sanity checks that catch typos and per-serving/per-100 g mix-ups.
-  const grams = ['sugars', 'fat', 'saturatedFat', 'salt', 'proteins', 'fiber'];
-  for (const key of grams) {
-    if (food[key] != null && food[key] > 100) warnings.push(`${key} is over 100 g per 100 g — check the label.`);
+  for (const key of ['sugars', 'fat', 'saturatedFat', 'salt', 'proteins', 'fiber']) {
+    if (food[key] != null && food[key] > 100) {
+      problems.push(`${FIELD_LABELS[key]} is ${Math.round(food[key])} g per 100 g — more than the food weighs.`);
+    }
+  }
+  const totalGrams = v('sugars') + v('fat') + v('proteins') + v('fiber') + v('salt');
+  if (totalGrams > 105 && !problems.length) {
+    problems.push(`Sugar, fat, protein, fiber and salt add up to ${Math.round(totalGrams)} g per 100 g.`);
   }
   if (food.energyKj != null && food.energyKj > 3800) {
-    warnings.push('Energy is above pure fat (3700 kJ / 900 kcal per 100 g) — check the label.');
+    problems.push(`${Math.round(food.energyKj / 4.184)} kcal per 100 g is more than pure fat (900 kcal).`);
   }
-  if (food.fat != null && food.saturatedFat != null && food.saturatedFat > food.fat + 0.05) {
-    warnings.push('Saturated fat is higher than total fat — check the label.');
+  if (food.fat != null && food.saturatedFat != null && food.saturatedFat > food.fat + 0.1) {
+    problems.push('Saturated fat is higher than total fat.');
   }
-  return { food, warnings, missing };
+  if ((food.category === 'beverage' || food.category === 'water') && v('salt') > 3.5) {
+    problems.push(`${Math.round(v('salt') * 10) / 10} g of salt per 100 ml is saltier than seawater.`);
+  }
+  // Fat (37 kJ/g), protein and sugar (17 kJ/g) carry energy; the label total can't be far below that.
+  const minEnergy = 37 * v('fat') + 17 * (v('proteins') + v('sugars'));
+  if (food.energyKj != null && !problems.length && minEnergy > food.energyKj * 1.25 + 80) {
+    problems.push(`The fat, protein and sugar alone have ${Math.round(minEnergy / 4.184)} kcal, but the label says ${Math.round(food.energyKj / 4.184)} kcal.`);
+  }
+  return { food, warnings, missing, problems };
 }
 
 function component(id, value, points, max, unit) {
@@ -204,7 +229,7 @@ export function components(food) {
   return { negative, positive, countProteins, reason };
 }
 
-function gradeFromScore(score, category) {
+export function gradeFromScore(score, category) {
   if (category === 'water') return 'A';
   const bands = GRADE_BANDS[category === 'beverage' ? 'beverage' : category === 'fat' ? 'fat' : 'food'];
   for (const [max, letter] of bands) if (score <= max) return letter;
@@ -216,10 +241,11 @@ function gradeFromScore(score, category) {
  * @param input  nutrition per 100 g/ml (see normalize)
  * @param goal   key of GOALS
  * @returns {{grade, score, nutriScore, nutriScoreGrade, components, warnings, missing, goal, food}}
- *   grade is null when a key nutrient is missing (see `missing`).
+ *   grade is null when a key nutrient is missing (see `missing`) or the
+ *   numbers are impossible (see `problems`).
  */
 export function gradeFood(input, goal = 'general') {
-  const { food, warnings, missing } = normalize(input);
+  const { food, warnings, missing, problems } = normalize(input);
   const g = GOALS[goal] || GOALS.general;
   const comp = components(food);
 
@@ -243,7 +269,7 @@ export function gradeFood(input, goal = 'general') {
     effect: sign * (c.id === 'proteins' && !countProteins ? 0 : weighted(c)),
   });
 
-  const complete = missing.length === 0;
+  const complete = missing.length === 0 && problems.length === 0;
   return {
     food,
     goal: goal in GOALS ? goal : 'general',
@@ -258,6 +284,7 @@ export function gradeFood(input, goal = 'general') {
     proteinRule: countProteins ? 'counted' : comp.reason,
     warnings,
     missing,
+    problems,
   };
 }
 
@@ -278,7 +305,7 @@ export function compareFoods(inputA, inputB, goal = 'general') {
 
   if (!a.grade || !b.grade) {
     const which = [!a.grade && a.food.name, !b.grade && b.food.name].filter(Boolean).join(' and ');
-    return { a, b, winner: null, reasons: [], notes: [`Can't compare yet: ${which} is missing key nutrition facts.`] };
+    return { a, b, winner: null, reasons: [], notes: [`Can't compare yet: the nutrition facts for ${which} are missing or wrong.`] };
   }
 
   let winner = 'tie';

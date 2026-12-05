@@ -38,6 +38,10 @@ const fakeProducts = {
   '0000000000017': { product_name: 'Test Crackers', brands: 'Acme', nutriments: { 'energy-kj_100g': 1900, sugars_100g: 4, 'saturated-fat_100g': 2, salt_100g: 1.5, proteins_100g: 9, fiber_100g: 3 } },
   '0000000000024': { product_name: '<img src=x onerror="alert(1)">Evil', nutriments: { 'energy-kj_100g': 100, sugars_100g: 1, 'saturated-fat_100g': 0, salt_100g: 0 } },
   '0000000000031': { product_name: 'No facts', nutriments: {} },
+  // Modelled on a real vandalised Coca-Cola entry.
+  '0000000000048': { product_name: 'RUDE NAME', brands: 'Coca-Cola', nutriments: { 'energy-kcal_100g': 230981560, sugars_100g: 1.8, fat_100g: 44092, 'saturated-fat_100g': 44092, salt_100g: 219520781, proteins_100g: 4154002, fiber_100g: 19316 } },
+  // A real Coke can entry (049000006346) with believable-looking but wrong salt.
+  '0000000000055': { product_name: 'Coca cola can', categories_tags: ['en:beverages'], nutriments: { 'energy-kcal_100g': 39.4, sugars_100g: 11, 'saturated-fat_100g': 0, salt_100g: 31.69, proteins_100g: 0 } },
 };
 await page.route('https://world.openfoodfacts.org/**', (route) => {
   const code = route.request().url().match(/product\/(\d+)\.json/)?.[1];
@@ -122,6 +126,54 @@ await step('product names are shown as text, never run as code', async () => {
   await page.waitForSelector('#slot-b .grade');
   assert.match(await page.textContent('#slot-b .food-name'), /<img src=x/);
   assert.equal(await page.locator('#slot-b img').count(), 0);
+});
+
+await step('vandalised entry: no grade, rude name hidden, ways to fix offered', async () => {
+  await page.click('#slot-b >> text=Change food');
+  await page.fill('#slot-b input[name=barcode]', '0000000000048');
+  await page.click('#slot-b button[type=submit]');
+  await page.waitForSelector('#slot-b .grade');
+  assert.equal(await page.textContent('#slot-b .grade'), '?');
+  const text = await page.textContent('#slot-b');
+  assert.doesNotMatch(text, /RUDE NAME/);
+  assert.match(text, /This database entry looks wrong/);
+  assert.match(text, /Barcode 0000000000048/);
+  assert.equal(await page.getAttribute('#slot-b a.btn', 'href'), 'https://world.openfoodfacts.org/product/0000000000048');
+  assert.match(await page.textContent('#verdict'), /Can't compare yet/);
+});
+
+await step('believable-but-wrong entry (salty Coke) is caught too', async () => {
+  await page.click('#slot-b >> text=Change food');
+  await page.fill('#slot-b input[name=barcode]', '0000000000055');
+  await page.click('#slot-b button[type=submit]');
+  await page.waitForSelector('#slot-b .grade');
+  assert.equal(await page.textContent('#slot-b .grade'), '?');
+  assert.match(await page.textContent('#slot-b'), /saltier than seawater/);
+  await page.click('#slot-b >> text=Enter the label by hand');
+  assert.equal(await page.locator('#manual[open]').count(), 1);
+  await page.click('#manual-form button[value=cancel]');
+});
+
+await step('typo in manual entry: no grade, form re-opens with the values', async () => {
+  await page.click('#slot-b >> text=Change food');
+  await page.click('#slot-b .manual-btn');
+  const f = '#manual-form';
+  await page.fill(`${f} [name=name]`, 'Typo bar');
+  await page.fill(`${f} [name=servingGrams]`, '40');
+  await page.fill(`${f} [name=calories]`, '190');
+  await page.fill(`${f} [name=fat]`, '7');
+  await page.fill(`${f} [name=saturatedFat]`, '30'); // meant 3
+  await page.fill(`${f} [name=sodiumMg]`, '100');
+  await page.fill(`${f} [name=sugars]`, '12');
+  await page.click(`${f} button[value=ok]`);
+  await page.waitForSelector('#slot-b .grade');
+  assert.equal(await page.textContent('#slot-b .grade'), '?');
+  assert.match(await page.textContent('#slot-b'), /higher than total fat/);
+  await page.click('#slot-b >> text=Fix what I typed');
+  assert.equal(await page.inputValue(`${f} [name=saturatedFat]`), '30');
+  await page.fill(`${f} [name=saturatedFat]`, '3');
+  await page.click(`${f} button[value=ok]`);
+  await page.waitForFunction(() => document.querySelector('#slot-b .grade')?.textContent !== '?');
 });
 
 await step('manual label entry converts per-serving values and grades', async () => {

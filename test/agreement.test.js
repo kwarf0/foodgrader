@@ -28,6 +28,14 @@ test('pipeline is never off by more than one grade', () => {
   assert.equal(result.pipeline.withinOne, result.pipeline.total);
 });
 
+test('app refuses only a few products, and only for impossible data', () => {
+  const { flagged } = result.pipeline;
+  assert.ok(flagged.length <= 0.03 * products.length, `${flagged.length} flagged`);
+  for (const f of flagged) assert.ok(f.reasons.length > 0);
+  // Known-bad entries in the sample: chicory with 420 g sugar per 100 g.
+  assert.ok(flagged.some((f) => f.code === '3067140013120'));
+});
+
 test('pipeline never grades a food better than the official grade', () => {
   // Our safety rule: missing data can only make a grade worse.
   for (const m of result.pipeline.mismatches) {

@@ -46,7 +46,39 @@ function valueText(c) {
   return c.value == null ? '—' : `${fmt(c.value)} g`;
 }
 
+/** The food's data is missing or impossible: explain, and offer a way forward. */
+function renderUngradable(slotEl, key, result) {
+  const { food } = result;
+  const fromDb = state.slots[key].source !== 'manual';
+  const bad = result.problems.length > 0;
+  // A database entry with impossible numbers may also have a vandalised name: don't show it.
+  const title = bad && fromDb ? `Barcode ${food.code || ''}`.trim() : food.name;
+  const heading = bad
+    ? (fromDb ? 'This database entry looks wrong' : 'Some of these numbers can\'t be right')
+    : 'Not enough information to grade';
+  const details = bad ? result.problems : [`The label is missing: ${result.missing.join(', ')}.`];
+  slotEl.replaceChildren(...[
+    el('h2', { class: 'slot-title' }, key === 'a' ? 'Food 1' : 'Food 2'),
+    el('div', { class: 'food-head' },
+      el('div', { class: 'grade none', role: 'img', 'aria-label': 'No grade' }, '?'),
+      el('div', {},
+        el('p', { class: 'food-name' }, title),
+        el('p', { class: 'food-meta' }, fromDb ? 'Open Food Facts' : 'Entered by hand'))),
+    el('div', { class: 'warn problem' },
+      el('strong', {}, heading),
+      el('ul', {}, details.map((d) => el('li', {}, d)))),
+    el('button', { class: 'btn primary', type: 'button', onclick: () => openManual(key) },
+      fromDb ? '✏️ Enter the label by hand' : '✏️ Fix what I typed'),
+    fromDb && food.code
+      ? el('a', { class: 'btn link', href: `https://world.openfoodfacts.org/product/${encodeURIComponent(food.code)}`,
+        target: '_blank', rel: 'noopener' }, 'Fix this entry on Open Food Facts ↗')
+      : null,
+    el('button', { class: 'btn link', type: 'button', onclick: () => { state.slots[key] = null; render(); } }, 'Change food'),
+  ].filter(Boolean));
+}
+
 function renderGraded(slotEl, key, result) {
+  if (!result.grade) return renderUngradable(slotEl, key, result);
   const { food } = result;
   const per = food.category === 'beverage' || food.category === 'water' ? 'per 100 ml' : 'per 100 g';
   const grade = result.grade || '?';
@@ -63,7 +95,6 @@ function renderGraded(slotEl, key, result) {
     }));
 
   const warnings = [...result.warnings];
-  if (result.missing.length) warnings.unshift(`Can't grade: the label is missing ${result.missing.join(', ')}.`);
   if (food.preparation === 'prepared') warnings.push('Graded as prepared (e.g. powder mixed with milk or water).');
 
   slotEl.replaceChildren(...[
@@ -177,6 +208,15 @@ function openManual(key) {
   manualKey = key;
   const form = $('#manual-form');
   form.reset();
+  const last = state.slots[key]?.label; // re-open with what the user typed
+  if (last) {
+    for (const [k, v] of Object.entries(last)) {
+      const field = form.elements[k];
+      if (!field) continue;
+      if (field.type === 'checkbox') field.checked = Boolean(v);
+      else field.value = v ?? '';
+    }
+  }
   $('#manual').showModal();
 }
 
@@ -193,7 +233,7 @@ function setupManual() {
         fruitVegPercent: data.fruitVegPercent === '' ? null : Number(data.fruitVegPercent),
       });
       state.errors[manualKey] = '';
-      state.slots[manualKey] = { input, source: 'manual' };
+      state.slots[manualKey] = { input, source: 'manual', label: data };
     } catch (err) {
       state.errors[manualKey] = err.message;
     }

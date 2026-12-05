@@ -88,11 +88,43 @@ test('safety: missing good nutrients only make the grade worse', () => {
   assert.ok(noFiber.warnings.some((w) => w.includes('Fiber')));
 });
 
-test('sanity checks catch impossible label values', () => {
-  const r = gradeFood({ ...oats, saturatedFat: 20, fat: 7 });
-  assert.ok(r.warnings.some((w) => w.includes('Saturated fat is higher than total fat')));
-  const r2 = gradeFood({ ...oats, sugars: 150 });
-  assert.ok(r2.warnings.some((w) => w.includes('over 100 g')));
+test('impossible values block the grade (typos, vandalised entries)', () => {
+  // A real vandalised Coke entry: absurd numbers everywhere.
+  const vandal = gradeFood({
+    name: 'Vandalised cola', category: 'beverage', energyKj: 966426647, sugars: 1.8,
+    fat: 44092, saturatedFat: 44092, salt: 219520781, proteins: 4154002, fiber: 19316,
+  });
+  assert.equal(vandal.grade, null);
+  assert.equal(vandal.nutriScoreGrade, null);
+  assert.ok(vandal.problems.some((p) => p.includes('more than the food weighs')));
+  assert.ok(vandal.problems.some((p) => p.includes('more than pure fat')));
+
+  const cases = [
+    [{ ...oats, saturatedFat: 20, fat: 7 }, /higher than total fat/],
+    [{ ...oats, sugars: 150 }, /more than the food weighs/],
+    [{ ...oats, sugars: 60, fat: 30, proteins: 20 }, /add up to/],
+    [{ ...oats, salt: -1 }, /negative/],
+    // A real Coke can entry (049000006346) with 31.7 g salt per 100 ml.
+    [{ ...cola, salt: 31.69 }, /saltier than seawater/],
+    // kJ/kcal mix-up: a yogurt with 1 kcal per 100 g.
+    [{ energyKj: 4, sugars: 9, fat: 5, saturatedFat: 4.2, salt: 0, proteins: 4.2 }, /label says 1 kcal/],
+  ];
+  for (const [input, message] of cases) {
+    const r = gradeFood(input);
+    assert.equal(r.grade, null, `should refuse: ${message}`);
+    assert.ok(r.problems.some((p) => message.test(p)), `${message} not in ${r.problems}`);
+  }
+  assert.equal(compareFoods(oats, { ...cola, salt: 31.69 }).winner, null);
+});
+
+test('real, unusual-but-valid foods are not flagged', () => {
+  const plausible = [
+    { energyKj: 3700, sugars: 0, fat: 100, saturatedFat: 14, salt: 0, proteins: 0 }, // olive oil
+    { energyKj: 1490, sugars: 0, fat: 0, saturatedFat: 0, salt: 99, proteins: 0 }, // table salt
+    { category: 'beverage', energyKj: 1.7, sugars: 0, saturatedFat: 0, salt: 0.02, proteins: 0 }, // diet soda
+    { energyKj: 2500, sugars: 4, fat: 50, saturatedFat: 8, salt: 0.01, proteins: 25, fiber: 9 }, // nuts
+  ];
+  for (const f of plausible) assert.deepEqual(gradeFood(f).problems, [], JSON.stringify(f));
 });
 
 test('goals re-weight the grade', () => {
