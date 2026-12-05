@@ -63,7 +63,12 @@ was → I added the placeholder example". If a result surprised you, say so; tha
 5. **Even the government's data had mistakes.** The USDA listed Froot Loops' nutrients twice, and
    the first set was wrong (20 g of protein per 100 g in Froot Loops?). The app now reads the
    per-serving label numbers instead, the same ones printed on the box.
-6. **Data coverage is a product decision.** My roommate's snacks mostly weren't found: the open
+6. **The real test was a can of Red Bull on my desk.** The app said 0 mg of sodium; the can says
+   105. The database entry contradicted itself ("salt 0 g" and "sodium 41 mg"), and its sugar
+   was from the European recipe. No automated test would have caught that; holding the screen
+   next to the real label did. → The app now uses the higher sodium figure, and anyone can fix
+   a product's numbers from their package in one tap.
+7. **Data coverage is a product decision.** My roommate's snacks mostly weren't found: the open
    database is strongest for European products. Adding the USDA's database as a backup, and
    saving hand-typed labels as "My foods", fixed that. Even then, the two databases disagree
    on some products (a Clif bar is a C in one and a D in the other), because different

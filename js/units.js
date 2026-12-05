@@ -24,11 +24,14 @@ export function fmtNumber(n, digits = 0) {
 export function describeServing(food) {
   const amount = Number(food.servingGrams);
   if (!(amount > 0)) return null;
-  const size = isDrink(food) ? `${fmtNumber(amount / ML_PER_FL_OZ, 1)} fl oz` : `${fmtNumber(amount, 1)} g`;
-  const text = String(food.servingText || '').trim();
+  // Round fl oz down to a tenth, like US cans: 250 ml -> 8.4 fl oz, 355 ml -> 12 fl oz.
+  const size = isDrink(food) ? `${fmtNumber(Math.floor((amount / ML_PER_FL_OZ) * 10 + 1e-6) / 10, 1)} fl oz` : `${fmtNumber(amount, 1)} g`;
+  let text = String(food.servingText || '').trim();
+  // Drinks: replace metric amounts ("250g", "1 can (250 ml)") with fl oz.
+  if (isDrink(food)) text = text.replace(/[\d.,]+\s*(ml|cl|l|g)\b/gi, '').replace(/\(\s*\)/g, '').trim();
   if (!text) return size;
-  // Text that already states its size (e.g. "1 can (250 ml)") is shown as is.
-  return /\d\s*(g|ml|oz|fl)/i.test(text) ? text : `${text} (${size})`;
+  // Text that already states its size (e.g. "1/2 cup dry (40 g)") is shown as is.
+  return /\d\s*(g|ml|oz|fl)\b/i.test(text) ? text : `${text} (${size})`;
 }
 
 /** The amount nutrition is shown for: the product's serving if known, else the standard basis. */
@@ -49,7 +52,7 @@ export function usAmount(component, amount) {
   if (component.unit === '%') return { value, text: `${fmtNumber(value)}%`, unit: '%' };
   const scaled = (value * amount) / 100;
   if (component.unit === 'kJ') {
-    const cal = scaled / KJ_PER_KCAL;
+    const cal = component.kcal != null ? (component.kcal * amount) / 100 : scaled / KJ_PER_KCAL;
     return { value: cal, text: `${fmtNumber(cal)} cal`, unit: 'cal' };
   }
   if (id === 'salt') {

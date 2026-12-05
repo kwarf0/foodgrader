@@ -143,7 +143,29 @@ await step('barcode lookup grades a product from the database', async () => {
   await page.fill('#slot-a input[name=barcode]', '0000000000017');
   await page.click('#slot-a button[type=submit]');
   await page.waitForSelector('#slot-a .grade');
-  assert.equal(await page.textContent('#slot-a .food-name'), 'Test Crackers');
+  assert.equal(await page.textContent('#slot-a .food-name'), 'Acme Test Crackers'); // brand added
+});
+
+await step("\"Doesn't match your package?\" pre-fills the form, and the fix sticks to the barcode", async () => {
+  await page.click('#slot-a .fix-btn');
+  const f = '#manual-form';
+  assert.equal(await page.locator('#manual-fix-hint:not([hidden])').count(), 1);
+  assert.equal(await page.inputValue(`${f} [name=name]`), 'Acme Test Crackers');
+  assert.equal(await page.inputValue(`${f} [name=code]`), '0000000000017');
+  assert.equal(await page.inputValue(`${f} [name=servingGrams]`), '28.4'); // 1 oz (no serving listed)
+  assert.equal(await page.inputValue(`${f} [name=sugars]`), '1.1'); // 4 g per 100 g -> per oz
+  assert.equal(await page.inputValue(`${f} [name=calories]`), '129'); // 1900 kJ per 100 g -> per oz
+  await page.fill(`${f} [name=sugars]`, '9'); // the package says 9 g
+  await page.click(`${f} button[value=ok]`);
+  await page.waitForFunction(() => document.querySelector('#slot-a .food-meta')?.textContent.includes('Your corrected label'));
+  assert.match(await page.textContent('#slot-a'), /9 g/);
+  // Look the same barcode up again: your label wins over the database.
+  await page.click('#slot-a >> text=Change food');
+  await page.fill('#slot-a input[name=barcode]', '0000000000017');
+  await page.click('#slot-a button[type=submit]');
+  await page.waitForSelector('#slot-a .grade');
+  assert.match(await page.textContent('#slot-a .food-meta'), /Your corrected label/);
+  assert.match(await page.textContent('#slot-a'), /9 g/);
 });
 
 await step('unknown barcode shows a friendly error', async () => {

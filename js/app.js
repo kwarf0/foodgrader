@@ -15,10 +15,16 @@ const store = {
   set myFoods(list) { localStorage.setItem('foodgrader-my-foods', JSON.stringify(list)); },
 };
 
+const bareCode = (c) => String(c || '').replace(/\D/g, '').replace(/^0+/, '');
+
 function saveMyFood(label) {
   const name = String(label.name || '').trim();
   if (!name) return;
-  const list = store.myFoods.filter((f) => f.name.trim().toLowerCase() !== name.toLowerCase());
+  const code = bareCode(label.code);
+  // One saved label per barcode (a correction replaces the old one), else per name.
+  const list = store.myFoods.filter((f) => (code
+    ? bareCode(f.code) !== code
+    : f.name.trim().toLowerCase() !== name.toLowerCase()));
   list.unshift({ ...label, name });
   store.myFoods = list.slice(0, 50);
 }
@@ -33,6 +39,29 @@ function inputFromLabel(data) {
 }
 
 const SOURCE_NAMES = { off: 'Open Food Facts', usda: 'USDA FoodData Central', manual: 'Entered by hand' };
+const sourceName = (slot) => (slot.source === 'manual' && slot.label?.code ? 'Your corrected label' : SOURCE_NAMES[slot.source]);
+
+/** A database product as a per-serving US label, to pre-fill the form for corrections. */
+function labelFromFood(food) {
+  const amount = servingBasis(food).amount;
+  const per = (v, digits) => (v == null ? '' : Math.round(((v * amount) / 100) * 10 ** digits) / 10 ** digits);
+  return {
+    name: food.name,
+    code: food.code || '',
+    servingText: food.servingText || '',
+    isDrink: food.category === 'beverage' || food.category === 'water',
+    servingGrams: Math.round(amount * 10) / 10,
+    calories: food.energyKj == null ? '' : Math.round(((food.energyKcal ?? food.energyKj / 4.184) * amount) / 100),
+    fat: per(food.fat, 1),
+    saturatedFat: per(food.saturatedFat, 1),
+    sodiumMg: food.salt == null ? '' : Math.round(((food.salt * 400) * amount) / 100),
+    sugars: per(food.sugars, 1),
+    fiber: per(food.fiber, 1),
+    protein: per(food.proteins, 1),
+    fruitVegPercent: food.fruitVegPercent ?? '',
+    sweeteners: food.sweeteners,
+  };
+}
 
 const state = {
   goal: localStorage.getItem('foodgrader-goal') in GOALS ? localStorage.getItem('foodgrader-goal') : 'general',
@@ -86,7 +115,7 @@ function renderUngradable(slotEl, key, result) {
       el('div', { class: 'grade none', role: 'img', 'aria-label': 'No grade' }, '?'),
       el('div', {},
         el('p', { class: 'food-name' }, title),
-        el('p', { class: 'food-meta' }, SOURCE_NAMES[state.slots[key].source]))),
+        el('p', { class: 'food-meta' }, sourceName(state.slots[key])))),
     el('div', { class: 'warn problem' },
       el('strong', {}, heading),
       el('ul', {}, details.map((d) => el('li', {}, d)))),
@@ -127,11 +156,15 @@ function renderGraded(slotEl, key, result) {
       el('div', {},
         el('p', { class: 'food-name' }, food.name),
         el('p', { class: 'food-meta' },
-          food.brand ? `${food.brand} · ` : '',
-          SOURCE_NAMES[source]))),
+          food.brand && !food.name.toLowerCase().startsWith(food.brand.toLowerCase()) ? `${food.brand} · ` : '',
+          sourceName(state.slots[key])))),
     bars,
     el('p', { class: 'food-meta' }, `Nutrition ${basis.label}. Red bars cost points, green bars earn them.`),
     warnings.length ? el('div', { class: 'warn' }, el('ul', {}, warnings.map((w) => el('li', {}, w)))) : null,
+    el('button', {
+      class: 'btn link fix-btn', type: 'button',
+      onclick: () => openManual(key, source === 'manual' ? state.slots[key].label : labelFromFood(food)),
+    }, source === 'manual' ? '✏️ Edit this label' : "✏️ Doesn't match your package? Fix it"),
     el('button', { class: 'btn link', type: 'button', onclick: () => { state.slots[key] = null; render(); } }, 'Change food'),
   ].filter(Boolean));
 }
@@ -223,6 +256,12 @@ function render() {
 async function lookup(key, barcode) {
   const code = normalizeBarcode(barcode || '');
   state.errors[key] = '';
+  // Your own saved label for this barcode wins over every database.
+  const mine = store.myFoods.find((f) => f.code && bareCode(f.code) === bareCode(code));
+  if (mine) {
+    state.slots[key] = { input: inputFromLabel(mine), source: 'manual', label: mine };
+    return render();
+  }
   const sample = SAMPLE_PRODUCTS[code.replace(/^0+/, '')];
   if (sample) { // bundled: works offline
     state.slots[key] = sample.source === 'usda'
@@ -274,11 +313,13 @@ async function lookup(key, barcode) {
 }
 
 let manualKey = 'a';
-function openManual(key) {
+function openManual(key, prefill) {
   manualKey = key;
   const form = $('#manual-form');
   form.reset();
-  const last = state.slots[key]?.label; // re-open with what the user typed
+  for (const hidden of ['code', 'servingText']) form.elements[hidden].value = '';
+  const last = prefill || state.slots[key]?.label; // correction, or re-open with what the user typed
+  $('#manual-fix-hint').hidden = !(last && last.code);
   if (last) {
     for (const [k, v] of Object.entries(last)) {
       const field = form.elements[k];

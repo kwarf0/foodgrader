@@ -51,6 +51,13 @@ export function preparationFromOff(product) {
   return prepared > asSold ? 'prepared' : 'as_sold';
 }
 
+/** "Energy Drink" + "Red Bull" -> "Red Bull Energy Drink" (unless the name already has the brand). */
+export function withBrand(name, brand) {
+  if (!name || !brand) return name;
+  const firstWord = brand.split(/\s+/)[0].toLowerCase();
+  return name.toLowerCase().includes(firstWord) ? name : `${brand} ${name}`;
+}
+
 /** Turn an Open Food Facts product into the per-100 g record gradeFood() wants. */
 export function productFromOff(product) {
   const raw = product?.nutriments || {};
@@ -64,10 +71,14 @@ export function productFromOff(product) {
 
   let energyKj = n(nm['energy-kj_100g']);
   if (energyKj == null && nm.energy_unit !== 'kcal') energyKj = n(nm.energy_100g);
-  if (energyKj == null && n(nm['energy-kcal_100g']) != null) energyKj = n(nm['energy-kcal_100g']) * 4.184;
+  const kcal = n(nm['energy-kcal_100g']);
+  if (energyKj == null && kcal != null) energyKj = kcal * 4.184;
+  // Grade with kJ (as the official formula does), but show the calorie figure the label prints.
 
-  let salt = n(nm.salt_100g);
-  if (salt == null && n(nm.sodium_100g) != null) salt = n(nm.sodium_100g) * 2.5;
+  // Salt and sodium are the same thing in different units. If an entry contradicts
+  // itself (Red Bull: "salt 0 g" but "sodium 41 mg"), use the higher: never flatter a food.
+  const saltValues = [n(nm.salt_100g), n(nm.sodium_100g) == null ? null : n(nm.sodium_100g) * 2.5].filter((v) => v != null);
+  const salt = saltValues.length ? Math.max(...saltValues) : null;
 
   let fruitVeg = n(nm['fruits-vegetables-legumes_100g']);
   if (fruitVeg == null) fruitVeg = n(nm['fruits-vegetables-legumes-estimate-from-ingredients_100g']);
@@ -83,11 +94,12 @@ export function productFromOff(product) {
   const brand = (product?.brands || '').split(',')[0].trim();
 
   return {
-    name: name || (brand ? `${brand} product` : `Product ${product?.code || ''}`.trim()),
+    name: withBrand(name, brand) || (brand ? `${brand} product` : `Product ${product?.code || ''}`.trim()),
     brand: brand || null,
     code: product?.code || null,
     category: categoryFromOff(product),
     energyKj,
+    energyKcal: kcal,
     sugars: n(nm.sugars_100g),
     fat: n(nm.fat_100g),
     saturatedFat: n(nm['saturated-fat_100g']),

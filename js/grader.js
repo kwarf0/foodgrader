@@ -116,6 +116,7 @@ export function normalize(input) {
     preparation: input.preparation || 'as_sold',
     category: CATEGORIES.includes(input.category) ? input.category : 'food',
     energyKj: num(input.energyKj),
+    energyKcal: num(input.energyKcal), // display only; grading uses kJ
     sugars: num(input.sugars),
     fat: num(input.fat),
     saturatedFat: num(input.saturatedFat),
@@ -192,7 +193,9 @@ export function components(food) {
       pointsFor(energyFromSat, FAT.energy_from_saturated_fat), 10, 'kJ'));
   } else {
     const table = isBev ? BEVERAGE.energy : FOOD.energy;
-    negative.push(component('energy', food.energyKj, pointsFor(food.energyKj, table), 10, 'kJ'));
+    const energy = component('energy', food.energyKj, pointsFor(food.energyKj, table), 10, 'kJ');
+    if (food.energyKcal != null) energy.kcal = food.energyKcal;
+    negative.push(energy);
   }
 
   const sugarTable = isBev ? BEVERAGE.sugars : FOOD.sugars;
@@ -375,6 +378,7 @@ export function fromServingLabel(label) {
   const kcal100 = per100(label.calories);
   return {
     name: label.name,
+    code: label.code || null,
     category: label.category || 'food',
     energyKj: kcal100 == null ? null : kcal100 * KJ_PER_KCAL,
     fat: per100(label.fat),

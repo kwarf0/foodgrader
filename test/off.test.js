@@ -7,7 +7,7 @@ test('reads per-100 g values and converts sodium to salt when salt is missing', 
     product_name: 'Crackers', brands: 'Acme, Other',
     nutriments: { 'energy-kcal_100g': 450, sugars_100g: 5, 'saturated-fat_100g': 2, sodium_100g: 0.6, proteins_100g: 9 },
   });
-  assert.equal(food.name, 'Crackers');
+  assert.equal(food.name, 'Acme Crackers'); // brand added when the name lacks it
   assert.equal(food.brand, 'Acme');
   assert.ok(Math.abs(food.energyKj - 1882.8) < 0.01);
   assert.equal(food.salt, 1.5);

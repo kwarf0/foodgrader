@@ -85,7 +85,14 @@ per-100 g listing of the same product.
    (538 calories and 20 g protein per 100 g; the box says 146 calories per 39 g), which
    graded it F instead of D. The app now reads the per-serving label numbers, the same ones
    printed on the package.
-7. **Soups and creamers graded as drinks.** USDA measures them in ml, which put them on the
+7. **Red Bull didn't match the can.** A user held the app's numbers up to a real US can:
+   sodium showed 0 mg instead of 105 because the entry says "salt 0 g" *and* "sodium 41 mg
+   per 100 ml"; the app now uses the higher of the two. Calories now come from the label's
+   kcal figure (110) while grading still uses kJ, because preferring kcal for grading made one
+   product better than its official grade. Sugar still differs (28 g vs 26 g): the database
+   has the European recipe. A "Doesn't match your package? Fix it" button now opens the form
+   pre-filled; the corrected label is used for that barcode from then on.
+8. **Soups and creamers graded as drinks.** USDA measures them in ml, which put them on the
    much stricter drinks scale. Only real drinks count as drinks now.
-8. **Nuts/fats category.** These are scored on calories *from saturated fat*, so total calories
+9. **Nuts/fats category.** These are scored on calories *from saturated fat*, so total calories
    must not be required for them.

@@ -8,6 +8,8 @@ gives each an **A–F grade** and tells you which one to buy — and why.
 - **Two food databases:** [Open Food Facts](https://world.openfoodfacts.org) (worldwide),
   then [USDA FoodData Central](https://fdc.nal.usda.gov) (~450,000 US brands) as a backup.
 - **My foods:** labels you type in are saved on your phone, so you enter each food once.
+- **Fix wrong data:** "Doesn't match your package? Fix it" opens the label form pre-filled with
+  the database's numbers. Your corrected version is used for that barcode from then on.
 - **Goals:** general health, cut sugar, cut salt, more protein, more fiber.
 - **American units:** nutrition per serving, calories, sodium in mg, fl oz.
 - **Plain-English verdict:** "Buy Quaker Oats — it has less sugar (0.7 g vs 8.9 g per oz)…",

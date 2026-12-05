@@ -73,7 +73,11 @@
     <form method="dialog" id="manual-form" class="manual-form">
       <h2>Enter the Nutrition Facts label</h2>
       <p class="hint">Copy the numbers <em>per serving</em> straight from the label.</p>
+      <p class="hint wide" id="manual-fix-hint" hidden>Change any number that doesn't match your package.
+        Your version is used whenever this barcode is looked up on this phone.</p>
       <label class="wide">Food name <input name="name" required placeholder="Granola bar"></label>
+      <input type="hidden" name="code">
+      <input type="hidden" name="servingText">
       <label class="check wide"><input type="checkbox" name="isDrink"> It's a drink</label>
       <label>Serving size (g or ml) <input name="servingGrams" type="number" step="any" min="0.1" required></label>
       <label>Calories <input name="calories" type="number" step="any" min="0" required></label>
