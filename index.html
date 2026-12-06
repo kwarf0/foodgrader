@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#14532d">
-  <meta name="description" content="Scan two foods, get an A–F health grade for your goal, and see which one to buy.">
+  <meta name="description" content="Grade any food A–F for your goal, compare two, track what you eat and plan your shopping.">
   <title>FoodGrader</title>
   <link rel="stylesheet" href="css/style.css">
 </head>
@@ -14,6 +14,12 @@
     <p class="tagline">Which one should I buy?</p>
   </header>
 
+  <nav class="tabs" role="tablist" aria-label="FoodGrader">
+    <button class="tab" type="button" role="tab" id="tab-compare" data-view="compare" aria-controls="view-compare">⚖️ Compare</button>
+    <button class="tab" type="button" role="tab" id="tab-today" data-view="today" aria-controls="view-today">📅 Today</button>
+    <button class="tab" type="button" role="tab" id="tab-list" data-view="list" aria-controls="view-list">🛒 List</button>
+  </nav>
+
   <main>
     <section class="goal" aria-labelledby="goal-heading">
       <h2 id="goal-heading">My goal</h2>
@@ -21,6 +27,7 @@
       <p class="goal-note" id="goal-note"></p>
     </section>
 
+    <div class="view" id="view-compare" role="tabpanel" aria-labelledby="tab-compare">
     <section class="slots" aria-label="Foods to compare">
       <article class="slot" id="slot-a" data-slot="a"></article>
       <div class="vs" aria-hidden="true">vs</div>
@@ -33,7 +40,13 @@
       <h2>No snacks handy? Try a real pair</h2>
       <div class="sample-buttons" id="samples"></div>
     </section>
+    </div>
+
+    <div class="view" id="view-today" role="tabpanel" aria-labelledby="tab-today" hidden></div>
+    <div class="view" id="view-list" role="tabpanel" aria-labelledby="tab-list" hidden></div>
   </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
   <footer>
     <p>Grades are report-card style (A is best, F is worst) and use <strong>Nutri-Score</strong>, the official
@@ -101,6 +114,16 @@
     </form>
   </dialog>
 
+  <dialog id="picker" aria-labelledby="picker-title">
+    <div class="picker">
+      <div class="picker-head">
+        <h2 id="picker-title">Add a food</h2>
+        <button class="btn link" type="button" id="picker-close" aria-label="Close">✕</button>
+      </div>
+      <div id="picker-body"></div>
+    </div>
+  </dialog>
+
   <dialog id="settings">
     <form method="dialog" id="settings-form" class="settings-form">
       <h2>Settings</h2>
@@ -113,9 +136,17 @@
         <input name="usdaKey" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste key">
       </label>
       <button class="btn link" type="button" id="clear-key">Stop using my key</button>
+      <h3>Daily calories</h3>
+      <label>My daily calorie target
+        <input name="calorieTarget" type="number" min="500" max="10000" step="50" inputmode="numeric">
+      </label>
+      <p class="hint">2,000 is the standard on US labels. Your own needs depend on your age, size and activity.</p>
       <h3>My foods</h3>
       <p class="hint" id="my-foods-status"></p>
       <button class="btn link" type="button" id="clear-my-foods">Delete all my foods</button>
+      <h3>Food log</h3>
+      <p class="hint" id="log-status"></p>
+      <button class="btn link" type="button" id="clear-log">Delete my food log</button>
       <div class="actions">
         <button class="btn" value="cancel" formnovalidate>Close</button>
         <button class="btn primary" value="save">Save</button>

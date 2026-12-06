@@ -369,6 +369,141 @@ await step('manual form will not submit with required fields empty', async () =>
   assert.equal(await page.locator('#manual[open]').count(), 0);
 });
 
+// ------------------------------------------------------- Today and List ----
+const go = async (view) => { await page.click(`#tab-${view}`); await page.waitForSelector(`#view-${view}:not([hidden])`); };
+const text = (sel) => page.textContent(sel);
+
+await step('Today: "+ Today" on a compared food logs it, with a tab badge and undo', async () => {
+  await page.evaluate(() => { localStorage.removeItem('foodgrader-log'); localStorage.removeItem('foodgrader-list'); localStorage.removeItem('foodgrader-calorie-target'); });
+  await page.goto(base);
+  await page.click('.chip[data-goal="general"]');
+  await page.click('text=Coke vs Diet Coke');
+  await page.waitForSelector('#verdict:not([hidden])');
+  await page.click('#slot-a .add-today');
+  assert.match(await text('#toast'), /Added Coca-Cola Can to today/);
+  assert.equal(await page.getAttribute('#tab-today', 'data-count'), '1');
+  await page.click('#toast >> text=Undo');
+  assert.equal(await page.getAttribute('#tab-today', 'data-count'), '');
+  await page.click('#slot-a .add-today');
+  await go('today');
+  assert.match(await text('.day-title'), /Today/);
+  assert.equal(await page.locator('.entry').count(), 1);
+  assert.match(await text('.cal-line'), /^138 of 2,000 cal$/); // the Coke can label: 138 cal
+  assert.equal(await text('.gpa-box .grade'), 'F');
+  assert.match(await text('.dv'), /Sugar39 \/ 50 g/);
+});
+
+await step('Today: servings, remove and undo update the totals', async () => {
+  await page.click('[aria-label="More Coca-Cola Can"]');
+  assert.match(await text('.entry .food-meta'), /^1\.5 × 1 Can \(12 fl oz\) · 207 cal$/);
+  assert.match(await text('.cal-line'), /^207 of/);
+  await page.click('[aria-label="More Coca-Cola Can"]');
+  assert.match(await text('.cal-line'), /^276 of/);
+  await page.click('[aria-label="Remove Coca-Cola Can"]');
+  assert.equal(await page.locator('.entry').count(), 0);
+  assert.match(await text('#view-today'), /Log what you eat/);
+  await page.click('#toast >> text=Undo');
+  assert.equal(await page.locator('.entry').count(), 1);
+  assert.match(await text('.cal-line'), /^276 of/);
+});
+
+await step('Today: "+ Add food" searches, asks how much, and the food GPA is calorie-weighted', async () => {
+  await page.click('text=+ Add food');
+  assert.match(await text('#picker'), /Recent/); // the Coke is a quick pick
+  await page.fill('#picker input[name=pq]', 'quaker');
+  await page.click('#picker button[type=submit]');
+  await page.click('#picker .result >> text=Quaker Oats');
+  await page.waitForSelector('#picker .amount');
+  assert.match(await text('#picker .picked'), /1 serving = 1\/2 cup dry \(40 g\) · 150 cal/);
+  await page.click('#picker .wide-btn');
+  assert.equal(await page.locator('.entry').count(), 2);
+  assert.match(await text('.cal-line'), /^426 of/);
+  // Oats: A (4) × (150 + 20); Coke: F (0) × (276 + 20) -> 680 / 466 = 1.46 -> 1.5 -> C
+  assert.equal(await text('.gpa-num'), '1.5');
+  assert.equal(await text('.gpa-box .grade'), 'C');
+  // Week chart: today is the current day with grade C
+  assert.match(await page.getAttribute('.week-day.current', 'aria-label'), /426 calories, grade C/);
+});
+
+await step('Today: the picker takes a hand-typed label too', async () => {
+  await page.click('text=+ Add food');
+  await page.click('#picker >> text=Type in a label');
+  const f = '#manual-form';
+  await page.fill(`${f} [name=name]`, 'Apple');
+  await page.fill(`${f} [name=servingGrams]`, '180');
+  await page.fill(`${f} [name=calories]`, '95');
+  await page.fill(`${f} [name=saturatedFat]`, '0');
+  await page.fill(`${f} [name=sodiumMg]`, '2');
+  await page.fill(`${f} [name=sugars]`, '19');
+  await page.fill(`${f} [name=fiber]`, '4');
+  await page.click(`${f} button[value=ok]`);
+  await page.waitForSelector('#picker .amount');
+  await page.click('#picker [aria-label=Less]'); // 0.5 apple
+  await page.click('#picker .wide-btn');
+  assert.match(await text('#view-today'), /Apple0\.5 × 180 g · 48 cal/);
+  assert.match(await text('.cal-line'), /^474 of/);
+});
+
+await step('Today: other days, the calorie target, and saving across a reload', async () => {
+  await page.click('[aria-label="Previous day"]');
+  assert.match(await text('.day-title'), /^Yesterday/);
+  assert.match(await text('#view-today'), /Nothing was logged on this day/);
+  assert.equal(await page.isDisabled('[aria-label="Next day"]'), false);
+  await page.click('[aria-label="Next day"]');
+  assert.equal(await page.isDisabled('[aria-label="Next day"]'), true); // no logging the future
+  await page.click('#settings-open');
+  await page.fill('#settings-form [name=calorieTarget]', '1500');
+  await page.click('#settings-form button[value=save]');
+  await page.waitForFunction(() => document.querySelector('.cal-line')?.textContent.endsWith('of 1,500 cal'), null, { timeout: 5000 });
+  await page.reload();
+  assert.equal(await page.isVisible('#view-today'), true); // the tab is in the address (#today)
+  assert.equal(await page.locator('.entry').count(), 3);
+  assert.match(await text('.cal-line'), /^474 of 1,500 cal$/);
+});
+
+await step('List: add the verdict\'s winner, a plain item, check off, clear, and share', async () => {
+  await go('compare');
+  await page.click('text=Two cereals');
+  await page.waitForFunction(() => document.querySelector('#verdict h2')?.textContent.includes('Quaker'));
+  await page.click('#verdict .verdict-add');
+  assert.match(await text('#toast'), /Added Quaker Oats Old Fashioned to your shopping list/);
+  await page.click('#verdict .verdict-add'); // twice: same food, quantity 2
+  await page.click('#slot-b .add-list');
+  await go('list');
+  assert.equal(await page.locator('.shop-item').count(), 2);
+  assert.equal(await text('.shop-item output'), '2');
+  // Oats A × 2, Froot Loops D × 1: (8 + 1) / 3 = 3.0 -> B
+  assert.equal(await text('.list-summary .gpa-num'), '3.0');
+  await page.click('text=+ Add item');
+  await page.fill('#picker input[name=pq]', 'paper towels');
+  await page.click('#picker .plain-add'); // no search needed for a plain item
+  assert.equal(await page.locator('.shop-item').count(), 3);
+  assert.match(await text('#view-list'), /paper towelsPlain item, no grade/);
+  await page.locator('.shop-check input').first().click();
+  assert.match(await text('.list-summary'), /3 items · 1 in the cart/);
+  assert.match(await page.locator('.shop-item').last().getAttribute('class'), /done/); // checked items sink
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'share', { value: undefined, configurable: true });
+    navigator.clipboard.writeText = async (t) => { window.__copied = t; };
+  });
+  await page.click('text=Share list');
+  assert.equal(await page.evaluate(() => window.__copied),
+    "Shopping list (FoodGrader)\n☐ Kellogg's Froot Loops Cereal (D)\n☐ paper towels\n☑ 2 × Quaker Oats Old Fashioned (A)");
+  await page.click('text=Clear checked');
+  assert.equal(await page.locator('.shop-item').count(), 2);
+  await page.click('#toast >> text=Undo');
+  assert.equal(await page.locator('.shop-item').count(), 3);
+});
+
+await step('List and Today follow the goal: "Cut sugar" regrades them', async () => {
+  assert.equal(await text('.list-summary .gpa-num'), '3.0');
+  await page.click('.chip[data-goal="low-sugar"]');
+  // Froot Loops: D -> F when sugar counts double. Oats A × 2, Froot Loops F × 1: 8 / 3 = 2.7
+  assert.equal(await text('.list-summary .gpa-num'), '2.7');
+  assert.match(await page.locator('.shop-item').first().textContent(), /^F/);
+  await page.click('.chip[data-goal="general"]');
+});
+
 await step('no JavaScript errors on the page', async () => {
   assert.deepEqual(errors, []);
 });

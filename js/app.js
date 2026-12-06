@@ -1,42 +1,27 @@
-import { GOALS, gradeFood, compareFoods, fromServingLabel } from './grader.js';
-import { fetchProduct, productFromOff, normalizeBarcode } from './off.js';
-import { SAMPLE_PAIRS, SAMPLE_PRODUCTS } from './samples.js';
-import { fetchUsda, fetchUsdaFood, searchUsda, productFromUsda, UsdaLimitError, DEMO_KEY, KEY_SIGNUP_URL } from './usda.js';
+import { GOALS, gradeFood, compareFoods } from './grader.js';
+import { SAMPLE_PAIRS } from './samples.js';
+import { KEY_SIGNUP_URL } from './usda.js';
 import { servingBasis, usAmount } from './units.js';
+import { $, el, toast } from './dom.js';
+import { store, saveMyFood } from './storage.js';
+import { isBarcode, foodFromBarcode, localMatches, searchOnline, foodFromResult, inputFromLabel, SEARCH_TAGS } from './foods.js';
+import { makeEntry, makeListItem, dayKey, pruneLog } from './tracker.js';
+import { initPicker, openPicker } from './picker.js';
+import { renderToday, recentFoods, logEntry } from './views/today.js';
+import { renderList, addListItem } from './views/list.js';
 
-// ------------------------------------------------- saved on this device ----
-// Nothing here ever leaves the phone: no server, no account.
-const store = {
-  get usdaKey() { return localStorage.getItem('foodgrader-usda-key') || ''; },
-  set usdaKey(v) { if (v) localStorage.setItem('foodgrader-usda-key', v); else localStorage.removeItem('foodgrader-usda-key'); },
-  get myFoods() {
-    try { return JSON.parse(localStorage.getItem('foodgrader-my-foods')) || []; } catch { return []; }
-  },
-  set myFoods(list) { localStorage.setItem('foodgrader-my-foods', JSON.stringify(list)); },
+const VIEWS = ['compare', 'today', 'list'];
+const viewFromHash = () => (VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'compare');
+
+const state = {
+  view: viewFromHash(),
+  goal: localStorage.getItem('foodgrader-goal') in GOALS ? localStorage.getItem('foodgrader-goal') : 'general',
+  slots: { a: null, b: null }, // each: { input, source, label? } | { loading } | null
+  errors: { a: '', b: '' },
+  // Name search per slot: { query, loading, results: [...], error }; drafts keep half-typed text.
+  search: { a: null, b: null },
+  drafts: { a: '', b: '' },
 };
-
-const bareCode = (c) => String(c || '').replace(/\D/g, '').replace(/^0+/, '');
-
-function saveMyFood(label) {
-  const name = String(label.name || '').trim();
-  if (!name) return;
-  const code = bareCode(label.code);
-  // One saved label per barcode (a correction replaces the old one), else per name.
-  const list = store.myFoods.filter((f) => (code
-    ? bareCode(f.code) !== code
-    : f.name.trim().toLowerCase() !== name.toLowerCase()));
-  list.unshift({ ...label, name });
-  store.myFoods = list.slice(0, 50);
-}
-
-function inputFromLabel(data) {
-  return fromServingLabel({
-    ...data,
-    category: data.isDrink ? 'beverage' : 'food',
-    sweeteners: Boolean(data.sweeteners),
-    fruitVegPercent: data.fruitVegPercent === '' || data.fruitVegPercent == null ? null : Number(data.fruitVegPercent),
-  });
-}
 
 const SOURCE_NAMES = { off: 'Open Food Facts', usda: 'USDA FoodData Central', manual: 'Entered by hand' };
 const sourceName = (slot) => (slot.source === 'manual' && slot.label?.code ? 'Your corrected label' : SOURCE_NAMES[slot.source]);
@@ -63,31 +48,79 @@ function labelFromFood(food) {
   };
 }
 
-const state = {
-  goal: localStorage.getItem('foodgrader-goal') in GOALS ? localStorage.getItem('foodgrader-goal') : 'general',
-  slots: { a: null, b: null }, // each: { input, source } | { loading } | null
-  errors: { a: '', b: '' },
-  // Name search per slot: { query, loading, results: [...], error }; drafts keep half-typed text.
-  search: { a: null, b: null },
-  drafts: { a: '', b: '' },
-};
+// ------------------------------------------------- Today / List actions ----
+function addToToday(picked, servings = 1, day = dayKey()) {
+  const entry = makeEntry(picked, servings);
+  logEntry(day, entry);
+  render();
+  const where = day === dayKey() ? 'today' : 'that day';
+  toast(`Added ${picked.input.name} to ${where}`, {
+    label: 'Undo',
+    run: () => {
+      const log = store.log;
+      log[day] = (log[day] || []).filter((e) => e.id !== entry.id);
+      if (!log[day].length) delete log[day];
+      store.log = log;
+      render();
+    },
+  });
+}
 
-const $ = (sel, root = document) => root.querySelector(sel);
+function addToList(pickedOrText, qty = 1) {
+  const before = store.list;
+  addListItem(makeListItem(pickedOrText, qty));
+  render();
+  const name = typeof pickedOrText === 'string' ? pickedOrText : pickedOrText.input.name;
+  toast(`Added ${name} to your shopping list`, { label: 'Undo', run: () => { store.list = before; render(); } });
+}
 
-/** Tiny element helper. Text always goes through textContent (never innerHTML). */
-function el(tag, attrs = {}, ...children) {
-  const node = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs)) {
-    if (v == null || v === false) continue;
-    if (k === 'class') node.className = v;
-    else if (k.startsWith('on')) node.addEventListener(k.slice(2), v);
-    else node.setAttribute(k, v === true ? '' : v);
+const todayCtx = () => ({
+  goal: state.goal,
+  rerender: render,
+  toast,
+  addFood: (day) => openPicker({
+    title: 'Add to your day', amount: 'servings', recent: recentFoods(),
+    onDone: (picked, servings) => addToToday(picked, servings, day),
+  }),
+  restore: (day, entry) => { logEntry(day, entry); render(); },
+});
+
+const listCtx = () => ({
+  goal: state.goal,
+  rerender: render,
+  toast,
+  addItem: () => openPicker({
+    title: 'Add to your list', amount: 'qty', allowPlain: true, recent: recentFoods(),
+    onDone: (pickedOrText, qty) => addToList(pickedOrText, qty),
+  }),
+});
+
+// ----------------------------------------------------------------- tabs ----
+function renderTabs() {
+  for (const view of VIEWS) {
+    const tab = $(`#tab-${view}`);
+    tab.setAttribute('aria-selected', String(view === state.view));
+    tab.tabIndex = view === state.view ? 0 : -1;
+    $(`#view-${view}`).hidden = view !== state.view;
   }
-  for (const c of children.flat()) {
-    if (c == null || c === false) continue;
-    node.append(c instanceof Node ? c : document.createTextNode(String(c)));
+  const today = (store.log[dayKey()] || []).length;
+  const open = store.list.filter((x) => !x.done).length;
+  $('#tab-today').dataset.count = today ? String(today) : '';
+  $('#tab-list').dataset.count = open ? String(open) : '';
+}
+
+function setupTabs() {
+  for (const view of VIEWS) {
+    $(`#tab-${view}`).onclick = () => { history.replaceState(null, '', `#${view}`); state.view = view; render(); };
   }
-  return node;
+  $('.tabs').addEventListener('keydown', (e) => { // arrow keys move between tabs
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    const i = VIEWS.indexOf(state.view) + (e.key === 'ArrowRight' ? 1 : -1);
+    const next = VIEWS[(i + VIEWS.length) % VIEWS.length];
+    $(`#tab-${next}`).click();
+    $(`#tab-${next}`).focus();
+  });
+  window.addEventListener('hashchange', () => { state.view = viewFromHash(); render(); });
 }
 
 // ---------------------------------------------------------------- goals ----
@@ -136,8 +169,8 @@ function renderGraded(slotEl, key, result) {
   if (!result.grade) return renderUngradable(slotEl, key, result);
   const { food } = result;
   const basis = servingBasis(food); // US style: per serving, calories, sodium in mg
-  const grade = result.grade || '?';
-  const source = state.slots[key].source;
+  const slot = state.slots[key];
+  const { source } = slot;
 
   const bars = el('ul', { class: 'bars', 'aria-label': `Score breakdown, ${basis.label}` },
     result.components.map((c) => {
@@ -151,22 +184,26 @@ function renderGraded(slotEl, key, result) {
 
   const warnings = [...result.warnings];
   if (food.preparation === 'prepared') warnings.push('Graded as prepared (e.g. powder mixed with milk or water).');
+  const picked = { input: slot.input, source, label: slot.label };
 
   slotEl.replaceChildren(...[
     el('h2', { class: 'slot-title' }, key === 'a' ? 'Food 1' : 'Food 2'),
     el('div', { class: 'food-head' },
-      el('div', { class: `grade ${result.grade || 'none'}`, role: 'img', 'aria-label': `Grade ${grade}` }, grade),
+      el('div', { class: `grade ${result.grade}`, role: 'img', 'aria-label': `Grade ${result.grade}` }, result.grade),
       el('div', {},
         el('p', { class: 'food-name' }, food.name),
         el('p', { class: 'food-meta' },
           food.brand && !food.name.toLowerCase().startsWith(food.brand.toLowerCase()) ? `${food.brand} · ` : '',
-          sourceName(state.slots[key])))),
+          sourceName(slot)))),
     bars,
     el('p', { class: 'food-meta' }, `Nutrition ${basis.label}. Red bars cost points, green bars earn them.`),
     warnings.length ? el('div', { class: 'warn' }, el('ul', {}, warnings.map((w) => el('li', {}, w)))) : null,
+    el('div', { class: 'card-actions' },
+      el('button', { class: 'btn small-btn add-today', type: 'button', onclick: () => addToToday(picked) }, '+ Today'),
+      el('button', { class: 'btn small-btn add-list', type: 'button', onclick: () => addToList(picked) }, '+ List')),
     el('button', {
       class: 'btn link fix-btn', type: 'button',
-      onclick: () => openManual(key, source === 'manual' ? state.slots[key].label : labelFromFood(food)),
+      onclick: () => openManual(key, source === 'manual' ? slot.label : labelFromFood(food)),
     }, source === 'manual' ? '✏️ Edit this label' : "✏️ Doesn't match your package? Fix it"),
     el('button', { class: 'btn link', type: 'button', onclick: () => { state.slots[key] = null; render(); } }, 'Change food'),
   ].filter(Boolean));
@@ -176,8 +213,9 @@ function renderEmpty(slotEl, key) {
   const frag = $('#slot-empty').content.cloneNode(true);
   $('.slot-title', frag).textContent = key === 'a' ? 'Food 1' : 'Food 2';
   const scanBtn = $('.scan-btn', frag);
-  if ('BarcodeDetector' in window && navigator.mediaDevices?.getUserMedia) scanBtn.onclick = () => scan(key);
-  else scanBtn.remove(); // e.g. iPhone Safari: type the number instead
+  if ('BarcodeDetector' in window && navigator.mediaDevices?.getUserMedia) {
+    scanBtn.onclick = () => scan((code) => lookup(key, code), (msg) => { state.errors[key] = msg; render(); });
+  } else scanBtn.remove(); // e.g. iPhone Safari: type the number instead
   const input = $('input[name=q]', frag);
   input.value = state.drafts[key];
   input.oninput = () => { state.drafts[key] = input.value; };
@@ -207,8 +245,6 @@ function renderEmpty(slotEl, key) {
 }
 
 // --------------------------------------------------------------- search ----
-const SEARCH_TAGS = { mine: 'My foods', sample: 'Built-in', usda: 'USDA' };
-
 function renderSearch(frag, key) {
   const search = state.search[key];
   if (!search) return;
@@ -233,17 +269,11 @@ function renderSearch(frag, key) {
         el('span', { class: 'tag' }, SEARCH_TAGS[r.kind]))))));
 }
 
-const matchesWords = (text, query) => {
-  const hay = String(text || '').toLowerCase();
-  return query.toLowerCase().split(/\s+/).filter(Boolean).every((w) => hay.includes(w));
-};
-
 let searchToken = 0;
 async function handleQuery(key, raw) {
   const query = String(raw || '').trim();
   state.errors[key] = '';
-  // Only digits (and spaces/dashes)? It's a barcode.
-  if (/^[\d\s-]+$/.test(query) && query.replace(/\D/g, '').length >= 6) {
+  if (isBarcode(query)) {
     state.search[key] = null;
     state.drafts[key] = '';
     return lookup(key, query);
@@ -251,28 +281,12 @@ async function handleQuery(key, raw) {
   if (query.length < 2) return;
   const token = ++searchToken;
   // Instant, offline matches first: your saved labels, then the built-in products.
-  const local = [
-    ...store.myFoods.filter((f) => matchesWords(f.name, query))
-      .map((label) => ({ kind: 'mine', name: label.name, label })),
-    ...Object.entries(SAMPLE_PRODUCTS).map(([code, s]) => ({ code, food: productFromUsda(s.product) }))
-      .filter(({ food }) => matchesWords(`${food.brand} ${food.name}`, query))
-      .map(({ code, food }) => ({ kind: 'sample', name: food.name, brand: food.brand, code })),
-  ];
+  const local = localMatches(query);
   state.search[key] = { query, loading: true, results: local, error: '' };
   render();
-  let found = [];
-  let error = '';
-  try {
-    found = (await searchUsda(query, store.usdaKey || DEMO_KEY)).map((r) => ({ kind: 'usda', ...r }));
-  } catch (err) {
-    error = err.message;
-  }
+  const { results, error } = await searchOnline(query, local);
   if (token !== searchToken || state.search[key]?.query !== query) return; // a newer search took over
-  const seen = new Set(local.map((r) => `${r.name}|${r.brand || ''}`.toLowerCase()));
-  state.search[key] = {
-    query, loading: false, error,
-    results: [...local, ...found.filter((r) => !seen.has(`${r.name}|${r.brand || ''}`.toLowerCase()))],
-  };
+  state.search[key] = { query, loading: false, error, results: [...local, ...results] };
   render();
 }
 
@@ -280,23 +294,10 @@ async function pickResult(key, result) {
   state.search[key] = null;
   state.drafts[key] = '';
   state.errors[key] = '';
-  if (result.kind === 'mine') {
-    state.slots[key] = { input: inputFromLabel(result.label), source: 'manual', label: result.label };
-    return render();
-  }
-  if (result.kind === 'sample') return lookup(key, result.code);
-  const mine = result.gtinUpc && store.myFoods.find((f) => f.code && bareCode(f.code) === bareCode(result.gtinUpc));
-  if (mine) { // you corrected this product before
-    state.slots[key] = { input: inputFromLabel(mine), source: 'manual', label: mine };
-    return render();
-  }
   state.slots[key] = { loading: result.name };
   render();
   try {
-    const food = await fetchUsdaFood(result.fdcId, store.usdaKey || DEMO_KEY);
-    // The search result's name/brand/barcode fill any gaps in the full record.
-    const base = { description: result.name, brandName: result.brand, gtinUpc: result.gtinUpc };
-    state.slots[key] = { input: productFromUsda({ ...base, ...food }), source: 'usda' };
+    state.slots[key] = await foodFromResult(result);
   } catch (err) {
     state.slots[key] = null;
     state.errors[key] = err.message;
@@ -333,6 +334,7 @@ function renderVerdict(cmp) {
   const loser = cmp.winner === 'a' ? 'b' : 'a';
   const why = decided ? cmp.reasons.filter((r) => r.favors === cmp.winner) : cmp.reasons;
   const tradeOffs = decided ? cmp.reasons.filter((r) => r.favors === loser) : [];
+  const winnerSlot = decided ? state.slots[cmp.winner] : null;
   box.replaceChildren(...[
     el('h2', {}, headline),
     decided ? el('p', {}, `For your goal (${goal}) it gets ${cmp[cmp.winner].grade}, vs ${cmp[loser].grade}. Why:`) : null,
@@ -340,12 +342,19 @@ function renderVerdict(cmp) {
     tradeOffs.length ? el('p', { class: 'note' }, 'Trade-offs:') : null,
     tradeOffs.length ? el('ul', { class: 'tradeoffs' }, tradeOffs.slice(0, 2).map((r) => el('li', {}, r.text))) : null,
     ...cmp.notes.map((n) => el('p', { class: 'note' }, n)),
+    winnerSlot ? el('button', {
+      class: 'btn primary verdict-add', type: 'button',
+      onclick: () => addToList({ input: winnerSlot.input, source: winnerSlot.source, label: winnerSlot.label }),
+    }, `🛒 Add ${name(cmp.winner)} to my shopping list`) : null,
   ].filter(Boolean));
 }
 
 // --------------------------------------------------------------- render ----
 function render() {
+  renderTabs();
   renderGoals();
+  if (state.view === 'today') return renderToday($('#view-today'), todayCtx());
+  if (state.view === 'list') return renderList($('#view-list'), listCtx());
   const results = {};
   for (const k of ['a', 'b']) {
     const s = state.slots[k];
@@ -359,71 +368,26 @@ function render() {
 
 // -------------------------------------------------------------- actions ----
 async function lookup(key, barcode) {
-  const code = normalizeBarcode(barcode || '');
   state.errors[key] = '';
-  // Your own saved label for this barcode wins over every database.
-  const mine = store.myFoods.find((f) => f.code && bareCode(f.code) === bareCode(code));
-  if (mine) {
-    state.slots[key] = { input: inputFromLabel(mine), source: 'manual', label: mine };
-    return render();
-  }
-  const sample = SAMPLE_PRODUCTS[code.replace(/^0+/, '')];
-  if (sample) { // bundled: works offline
-    state.slots[key] = sample.source === 'usda'
-      ? { input: productFromUsda(sample.product), source: 'usda' }
-      : { input: productFromOff(sample.product), source: 'off' };
-    return render();
-  }
-  state.slots[key] = { loading: code };
+  state.slots[key] = { loading: String(barcode).replace(/\D/g, '') };
   render();
-
-  // 1. Open Food Facts (worldwide, crowd-edited).
-  let offInput = null;
-  let offError = null;
   try {
-    offInput = productFromOff(await fetchProduct(code));
-    if (gradeFood(offInput).grade) {
-      state.slots[key] = { input: offInput, source: 'off' };
-      return render();
-    }
+    state.slots[key] = await foodFromBarcode(barcode);
   } catch (err) {
-    offError = err;
-  }
-
-  // 2. Not there, or its data is missing/broken: try USDA (US brands, from the manufacturers).
-  let usdaError = null;
-  try {
-    const food = await fetchUsda(code, store.usdaKey || DEMO_KEY);
-    if (food) {
-      const input = productFromUsda(food);
-      if (gradeFood(input).grade || !offInput) {
-        state.slots[key] = { input, source: 'usda' };
-        return render();
-      }
-    }
-  } catch (err) {
-    usdaError = err;
-  }
-
-  if (offInput) { // show what's wrong with the Open Food Facts entry
-    state.slots[key] = { input: offInput, source: 'off' };
-  } else {
     state.slots[key] = null;
-    const offline = /internet/.test(offError?.message || '') && /internet/.test(usdaError?.message || '');
-    if (offline) state.errors[key] = offError.message;
-    else if (usdaError instanceof UsdaLimitError) state.errors[key] = `Not in Open Food Facts. ${usdaError.message}`;
-    else state.errors[key] = `Barcode ${code} isn't in either food database. Enter the label by hand — it works for any food, and it's saved to My foods.`;
+    state.errors[key] = err.message;
   }
   render();
 }
 
-let manualKey = 'a';
-function openManual(key, prefill) {
-  manualKey = key;
+// The label form serves a Compare slot ('a' / 'b') or a callback (the Add-a-food picker).
+let manualTarget = 'a';
+function openManual(target, prefill) {
+  manualTarget = target;
   const form = $('#manual-form');
   form.reset();
   for (const hidden of ['code', 'servingText']) form.elements[hidden].value = '';
-  const last = prefill || state.slots[key]?.label; // correction, or re-open with what the user typed
+  const last = prefill || (typeof target === 'string' ? state.slots[target]?.label : null);
   $('#manual-fix-hint').hidden = !(last && last.code);
   if (last) {
     for (const [k, v] of Object.entries(last)) {
@@ -441,19 +405,22 @@ function setupManual() {
   dialog.addEventListener('close', () => {
     if (dialog.returnValue !== 'ok') return;
     const data = Object.fromEntries(new FormData($('#manual-form')));
+    const target = manualTarget;
     try {
       const input = inputFromLabel(data);
-      state.errors[manualKey] = '';
-      state.slots[manualKey] = { input, source: 'manual', label: data };
       if (gradeFood(input).grade) saveMyFood(data); // only keep labels that make sense
+      if (typeof target === 'function') return target({ input, source: 'manual', label: data });
+      state.errors[target] = '';
+      state.slots[target] = { input, source: 'manual', label: data };
     } catch (err) {
-      state.errors[manualKey] = err.message;
+      if (typeof target === 'function') return toast(err.message);
+      state.errors[target] = err.message;
     }
     render();
   });
 }
 
-async function scan(key) {
+async function scan(onCode, onError) {
   const dialog = $('#scanner');
   const video = $('#scanner-video');
   let stream;
@@ -468,8 +435,7 @@ async function scan(key) {
   try {
     stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
   } catch {
-    state.errors[key] = 'Camera not available. Type the barcode number instead.';
-    return render();
+    return onError('Camera not available. Type the barcode number instead.');
   }
   dialog.showModal();
   video.srcObject = stream;
@@ -478,7 +444,7 @@ async function scan(key) {
   while (!stopped) {
     try {
       const codes = await detector.detect(video);
-      if (codes.length) { stop(); return lookup(key, codes[0].rawValue); }
+      if (codes.length) { stop(); return onCode(codes[0].rawValue); }
     } catch { /* frame not ready */ }
     await new Promise((r) => setTimeout(r, 200));
   }
@@ -494,6 +460,7 @@ function setupSamples() {
   }, pair.label)));
 }
 
+// ------------------------------------------------------------- settings ----
 function renderSettings() {
   const key = store.usdaKey;
   $('#usda-status').textContent = key
@@ -502,6 +469,9 @@ function renderSettings() {
   const n = store.myFoods.length;
   $('#my-foods-status').textContent = n ? `${n} saved food${n === 1 ? '' : 's'}: ${store.myFoods.map((f) => f.name).join(', ')}` : 'No saved foods yet.';
   $('#clear-my-foods').hidden = n === 0;
+  const days = Object.keys(store.log).length;
+  $('#log-status').textContent = days ? `${days} day${days === 1 ? '' : 's'} logged, kept for 90 days.` : 'Nothing logged yet.';
+  $('#clear-log').hidden = days === 0;
 }
 
 function setupSettings() {
@@ -509,19 +479,34 @@ function setupSettings() {
   const form = $('#settings-form');
   $('#settings-open').onclick = () => {
     form.elements.usdaKey.value = '';
+    form.elements.calorieTarget.value = String(store.calorieTarget);
     renderSettings();
     dialog.showModal();
   };
   $('#signup-link').href = KEY_SIGNUP_URL;
   $('#clear-key').onclick = () => { store.usdaKey = ''; renderSettings(); };
   $('#clear-my-foods').onclick = () => { store.myFoods = []; renderSettings(); render(); };
+  $('#clear-log').onclick = () => {
+    if (!window.confirm('Delete every day in your food log? This can’t be undone.')) return;
+    store.log = {};
+    renderSettings();
+    render();
+  };
   dialog.addEventListener('close', () => {
     if (dialog.returnValue !== 'save') return;
     const key = form.elements.usdaKey.value.trim();
-    if (key) store.usdaKey = key; // no re-render: it would wipe a barcode being typed
+    if (key) store.usdaKey = key;
+    const target = Number(form.elements.calorieTarget.value);
+    if (target >= 500 && target <= 10000 && target !== store.calorieTarget) {
+      store.calorieTarget = target;
+      if (state.view === 'today') render(); // the Compare view keeps any half-typed search
+    }
   });
 }
 
+store.log = pruneLog(store.log); // keep 90 days
+initPicker({ openManual, scan, goal: () => state.goal });
+setupTabs();
 setupManual();
 setupSettings();
 setupSamples();

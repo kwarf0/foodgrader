@@ -1,7 +1,15 @@
 # FoodGrader 🥗
 
-**Which one should I buy?** Scan (or type in) two foods, pick your goal, and FoodGrader
-gives each an **A–F grade** and tells you which one to buy — and why.
+**Which one should I buy?** FoodGrader gives any packaged food an **A–F grade** for your
+goal, compares two foods and tells you which to buy (and why), tracks what you eat each
+day, and grades your shopping list. Three tabs:
+
+- **⚖️ Compare** — two foods side by side, a verdict with reasons and trade-offs.
+- **📅 Today** — a food log: calories against your target, FDA daily values for sugar,
+  saturated fat, sodium, protein and fiber, a calorie-weighted **food GPA** for the day,
+  and a 7-day chart of calories and GPA. Change servings, undo, look back at past days.
+- **🛒 List** — a shopping list of graded foods and plain items, a **list grade**, check
+  items off in the store, clear them, share or copy the list.
 
 - **Search by name** ("Cheerios", "red bull"), **scan a barcode** (Android Chrome),
   **type the barcode number** (same search box), or **enter the Nutrition Facts label by
@@ -10,6 +18,8 @@ gives each an **A–F grade** and tells you which one to buy — and why.
 - **Two food databases:** [Open Food Facts](https://world.openfoodfacts.org) (worldwide),
   then [USDA FoodData Central](https://fdc.nal.usda.gov) (~450,000 US brands) as a backup.
 - **My foods:** labels you type in are saved on your phone, so you enter each food once.
+- **Private by design:** the log, list, saved labels and settings stay in your browser's
+  local storage. There is no server and no account; the log keeps the last 90 days.
 - **Fix wrong data:** "Doesn't match your package? Fix it" opens the label form pre-filled with
   the database's numbers. Your corrected version is used for that barcode from then on.
 - **Goals:** general health, cut sugar, cut salt, more protein, more fiber.
@@ -57,8 +67,8 @@ stored only in that browser's local storage; it is never in this repository.
 | Full pipeline from raw nutrition facts | **223/224 (99.6%)** graded products match, never more than one grade off, never more generous than official |
 | US products: printed label vs. USDA's separate per-100 g listing, 142 real foods | **141/142 (99.3%)** same grade |
 | Bad data caught | 4 real entries with impossible numbers refused (the official system graded them anyway) |
-| Unit tests (thresholds, edge cases, goals, label conversion, safety) | `npm test` — 45 tests |
-| Browser end-to-end tests (demo, goals, search, both databases, errors, code injection, vandalized entries, manual entry, corrections, settings, My foods) | `npm run e2e` — 22 checks |
+| Unit tests (thresholds, edge cases, goals, label conversion, safety) | `npm test` — 55 tests |
+| Browser end-to-end tests (demo, goals, search, both databases, errors, code injection, vandalized entries, manual entry, corrections, settings, My foods, food log, food GPA, shopping list) | `npm run e2e` — 29 checks |
 
 Details, including every disagreement and the bugs the checks caught:
 [docs/verification-report.md](docs/verification-report.md).
@@ -88,7 +98,13 @@ js/grader.js                scoring engine (pure functions, fully tested)
 js/off.js                   Open Food Facts lookup and data mapping
 js/usda.js                  USDA FoodData Central lookup (US backup)
 js/units.js                 US display units (servings, calories, mg of sodium, fl oz)
-js/app.js                   user interface
+js/app.js                   tabs and the Compare screen
+js/views/today.js           Today: food log, daily values, food GPA, 7-day chart
+js/views/list.js            shopping list
+js/picker.js                "Add a food" dialog (search, barcode, scan, label, how much)
+js/tracker.js               log and list math: totals, food GPA, history (pure, tested)
+js/foods.js                 finding foods: barcodes, name search, results
+js/storage.js, js/dom.js    saved data (localStorage) and small DOM helpers
 js/samples.js               bundled real US products for the offline demo
 test/                       unit tests + real-product agreement tests
 test-e2e/                   browser tests
