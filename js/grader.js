@@ -249,17 +249,28 @@ export function gradeFromScore(score, category) {
   return 'F';
 }
 
+// The fats/nuts table scores these instead of calories and saturated fat:
+// a goal's weight for calories or saturated fat applies to them too.
+const WEIGHT_ALIASES = { energy_from_saturated_fat: 'energy', saturated_fat_ratio: 'saturated_fat' };
+
+/** A goal: a key of GOALS, or a goal object { id, label, weights, alwaysCountProtein } (custom goals). */
+function goalOf(goal) {
+  if (goal && typeof goal === 'object') return { weights: {}, ...goal };
+  return GOALS[goal] || GOALS.general;
+}
+
 /**
  * Grade one food.
  * @param input  nutrition per 100 g/ml (see normalize)
- * @param goal   key of GOALS
+ * @param goal   key of GOALS, or a custom goal object (see js/goals.js)
  * @returns {{grade, score, nutriScore, nutriScoreGrade, components, warnings, missing, goal, food}}
  *   grade is null when a key nutrient is missing (see `missing`) or the
  *   numbers are impossible (see `problems`).
  */
 export function gradeFood(input, goal = 'general') {
   const { food, warnings, missing, problems } = normalize(input);
-  const g = GOALS[goal] || GOALS.general;
+  const g = goalOf(goal);
+  const weightOf = (id) => g.weights[id] ?? g.weights[WEIGHT_ALIASES[id]] ?? 1;
   const comp = components(food);
 
   // Official Nutri-Score (goal-independent).
@@ -270,14 +281,14 @@ export function gradeFood(input, goal = 'general') {
 
   // Goal-weighted score.
   const countProteins = comp.countProteins || Boolean(g.alwaysCountProtein);
-  const weighted = (c) => c.points * (g.weights[c.id] || 1);
+  const weighted = (c) => c.points * weightOf(c.id);
   const wNeg = comp.negative.reduce((s, c) => s + weighted(c), 0);
   const wPos = comp.positive.reduce((s, c) => s + (c.id === 'proteins' && !countProteins ? 0 : weighted(c)), 0);
   const score = wNeg - wPos;
 
   const describe = (c, sign) => ({
     ...c,
-    weight: g.weights[c.id] || 1,
+    weight: weightOf(c.id),
     counted: !(c.id === 'proteins' && !countProteins),
     effect: sign * (c.id === 'proteins' && !countProteins ? 0 : weighted(c)),
   });
@@ -285,7 +296,7 @@ export function gradeFood(input, goal = 'general') {
   const complete = missing.length === 0 && problems.length === 0;
   return {
     food,
-    goal: goal in GOALS ? goal : 'general',
+    goal: typeof goal === 'object' && goal ? goal.id || 'custom' : goal in GOALS ? goal : 'general',
     grade: complete ? gradeFromScore(score, food.category) : null,
     score,
     nutriScore,

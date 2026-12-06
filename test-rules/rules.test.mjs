@@ -82,6 +82,11 @@ test('profile data must have the expected shape', async () => {
   await assertFails(setDoc(ref, { list: Array.from({ length: 301 }, (_, i) => ({ id: String(i) })) })); // too long
   await assertFails(setDoc(ref, { myFoods: Array.from({ length: 51 }, () => ({})) }));
   await assertSucceeds(setDoc(ref, { list: Array.from({ length: 300 }, (_, i) => ({ id: String(i) })) }));
+  // Custom goals: a list of at most 20.
+  const goal = (i) => ({ id: `custom-${i}`, name: 'Gym days', weights: { proteins: 3 }, alwaysCountProtein: true, targets: { proteins: 120 } });
+  await assertSucceeds(setDoc(ref, { goals: Array.from({ length: 20 }, (_, i) => goal(i)) }, { merge: true }));
+  await assertFails(setDoc(ref, { goals: Array.from({ length: 21 }, (_, i) => goal(i)) }, { merge: true }));
+  await assertFails(setDoc(ref, { goals: 'gym' }, { merge: true }));
 });
 
 test('food log days must be named by date and hold a list of at most 200 entries', async () => {

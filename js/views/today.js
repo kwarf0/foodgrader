@@ -56,7 +56,8 @@ export function renderToday(root, ctx) {
   const entries = log[day] || [];
   const totals = dayTotals(entries);
   const gpa = foodGpa(entries, ctx.goal);
-  const target = store.calorieTarget;
+  const targets = ctx.targets; // the goal's own daily targets, else Settings and FDA daily values
+  const target = targets.calories;
   const go = (key) => { viewDay = key === today ? null : key; ctx.rerender(); };
 
   // Header with day navigation
@@ -81,9 +82,10 @@ export function renderToday(root, ctx) {
       el('div', { class: `meter ${over ? 'over' : ''}`, role: 'meter', 'aria-valuemin': '0', 'aria-valuemax': String(target), 'aria-valuenow': String(Math.round(totals.calories)), 'aria-label': 'Calories' },
         el('i', { style: `width:${calPct}%` })),
       el('p', { class: 'food-meta' }, over ? `${fmt(totals.calories - target)} cal over your target` : `${fmt(target - totals.calories)} cal left`)),
-    el('ul', { class: 'dv' }, Object.entries(DAILY_VALUES).map(([key, dv]) => {
+    el('ul', { class: 'dv' }, Object.entries(DAILY_VALUES).map(([key, base]) => {
+      const dv = { ...base, amount: targets[key] };
       const amount = totals[key];
-      const pct = (100 * amount) / dv.amount;
+      const pct = dv.amount > 0 ? (100 * amount) / dv.amount : (amount > 0 ? 101 : 0);
       const status = dv.kind === 'limit'
         ? (pct > 100 ? 'over' : pct > 80 ? 'near' : 'ok')
         : (pct >= 100 ? 'met' : 'goal');
@@ -147,7 +149,7 @@ export function renderToday(root, ctx) {
     el('button', { class: 'btn primary wide-btn', type: 'button', onclick: () => ctx.addFood(day) }, '+ Add food'),
     list,
     weekBox,
-    el('p', { class: 'fine-print' }, 'Daily values are the FDA’s for a 2,000-calorie diet. The sugar limit is for added sugar; labels in this app give total sugar, so fruit and milk sugar count too. Food GPA: each food’s grade (A = 4 … F = 0), weighted by its calories.'),
+    el('p', { class: 'fine-print' }, `${ctx.goal.custom && Object.keys(ctx.goal.targets).length ? `Targets from your goal “${ctx.goal.label}”; the rest are` : 'Daily values are'} the FDA’s for a 2,000-calorie diet. The sugar limit is for added sugar; labels in this app give total sugar, so fruit and milk sugar count too. Food GPA: each food’s grade (A = 4 … F = 0), weighted by its calories.`),
   );
 }
 

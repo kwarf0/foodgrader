@@ -23,6 +23,10 @@ day, and grades your shopping list. Three tabs:
   live-synced. Without an account everything stays on the device. Signing in moves what the
   device already has into the account; signing out removes it from the device. Each person
   can only ever read their own data (enforced and tested by `firestore.rules`).
+- **Custom goals:** besides the built-in goals, make your own (e.g. "Gym days"): choose how
+  much sugar, sodium, saturated fat, calories, protein and fiber count (½× to 3×), whether
+  protein always counts, and your own daily targets for the Today tab. A live preview shows how
+  real foods would grade. "Customize" turns any built-in goal into an editable copy.
 - **Fix wrong data:** "Doesn't match your package? Fix it" opens the label form pre-filled with
   the database's numbers. Your corrected version is used for that barcode from then on.
 - **Goals:** general health, cut sugar, cut salt, more protein, more fiber.
@@ -69,7 +73,7 @@ Accounts use Firebase Authentication and Cloud Firestore (free tier). Until
 5. **⚙️ Project settings → Your apps → `</>` Web app** → copy the `firebaseConfig` object into
    `js/firebase-config.js` (its values are public by design; the rules protect the data).
 
-Data model: `users/{uid}` holds `calorieTarget`, `list` and `myFoods`; `users/{uid}/days/{date}`
+Data model: `users/{uid}` holds `calorieTarget`, `list`, `myFoods` and `goals`; `users/{uid}/days/{date}`
 holds that day's `entries`. The app keeps a local copy, so it stays fast and works offline;
 changes made offline sync when the connection returns.
 
@@ -88,8 +92,8 @@ stored only in that browser's local storage; it is never in this repository.
 | Full pipeline from raw nutrition facts | **223/224 (99.6%)** graded products match, never more than one grade off, never more generous than official |
 | US products: printed label vs. USDA's separate per-100 g listing, 142 real foods | **141/142 (99.3%)** same grade |
 | Bad data caught | 4 real entries with impossible numbers refused (the official system graded them anyway) |
-| Unit tests (thresholds, edge cases, goals, label conversion, safety) | `npm test` — 60 tests |
-| Browser end-to-end tests (demo, goals, search, both databases, errors, code injection, vandalized entries, manual entry, corrections, settings, My foods, food log, food GPA, shopping list) | `npm run e2e` — 29 checks |
+| Unit tests (thresholds, edge cases, goals, label conversion, safety) | `npm test` — 69 tests |
+| Browser end-to-end tests (demo, goals, search, both databases, errors, code injection, vandalized entries, manual entry, corrections, settings, My foods, food log, food GPA, shopping list) | `npm run e2e` — 34 checks |
 | Database security rules: own data only, no reading others', no signed-out access, data shape and size limits. Deliberately loosening the rules makes these tests fail. | `npm run test:rules` — 7 tests |
 | Accounts in a real browser: sign-up, moving guest data in, sync, reload, sign-out, two people on one phone, wrong-password errors, a second device in live sync, account deletion | `npm run e2e:accounts` — 13 checks |
 
@@ -134,6 +138,8 @@ js/storage.js, js/dom.js    saved data (localStorage, per account) and small DOM
 js/account.js               Firebase sign-in and two-way sync
 js/account-ui.js            sign-in dialog and account button
 js/sync-merge.js            merging guest data into an account (pure, tested)
+js/goals.js                 custom goals: checking, describing, daily targets (pure, tested)
+js/goal-editor.js           the goal editor with its live preview
 js/firebase-config.js       your Firebase project's web config (null = no accounts)
 firestore.rules             who may read and write what (tested in test-rules/)
 vendor/firebase/            Firebase JS SDK 13.4.0 (Apache-2.0), served with the site

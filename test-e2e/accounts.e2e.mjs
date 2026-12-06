@@ -202,6 +202,11 @@ await step('two devices stay in sync live', async () => {
   await laptop.click('#picker .plain-add');
   await until(phone, () => document.querySelectorAll('.shop-item').length === 2); // appears on the phone by itself
   assert.match(await phone.textContent('#view-list'), /bananas/);
+  // A custom goal made on the laptop shows up on the phone too.
+  await laptop.click('text=＋ New goal');
+  await laptop.fill('#goal-editor input[name=goal-name]', 'Gym days');
+  await laptop.click('#goal-editor button[type=submit]');
+  await until(phone, () => document.querySelector('.chip.custom')?.textContent === '⭐ Gym days');
 });
 
 await step('deleting the account deletes all its data', async () => {

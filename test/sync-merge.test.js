@@ -38,8 +38,16 @@ test('guest data merges into an account without losing or doubling anything', ()
   assert.deepEqual(data.list.map((x) => x.id), ['l1', 'l2']);
   assert.deepEqual(data.myFoods.map((x) => x.name), ['Granola', 'Apple']);
   assert.equal(data.calorieTarget, 1800); // the account's own setting wins
-  assert.deepEqual(added, { entries: 2, days: 2, items: 1, foods: 1 });
+  assert.deepEqual(added, { entries: 2, days: 2, items: 1, foods: 1, goals: 0 });
   assert.equal(describeMerge(added), '2 foods on 2 days, 1 list item and 1 saved label');
+});
+
+test('custom goals merge by id', () => {
+  const g = (id) => ({ id, name: id });
+  const { data, added } = mergeGuestIntoAccount({ goals: [g('custom-a')] }, { log: {}, list: [], myFoods: [], goals: [g('custom-a'), g('custom-b')] });
+  assert.deepEqual(data.goals.map((x) => x.id), ['custom-a', 'custom-b']);
+  assert.equal(added.goals, 1);
+  assert.equal(describeMerge(added), '1 custom goal');
 });
 
 test('a new account adopts the guest’s calorie target; empty guests merge nothing', () => {

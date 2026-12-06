@@ -48,10 +48,14 @@ export function mergeGuestIntoAccount(account, guest) {
   const newFoods = (guest.myFoods || []).filter((f) => !known.has(key(f)));
   const myFoods = [...plain(account.myFoods || []), ...plain(newFoods)].slice(0, 50);
 
+  const goalIds = new Set((account.goals || []).map((g) => g.id));
+  const newGoals = (guest.goals || []).filter((g) => !goalIds.has(g.id));
+  const goals = [...plain(account.goals || []), ...plain(newGoals)].slice(0, 20);
+
   const calorieTarget = account.calorieTarget ?? guest.calorieTarget ?? null;
   return {
-    data: { log, list, myFoods, calorieTarget },
-    added: { entries, days: days.size, items: newItems.length, foods: newFoods.length },
+    data: { log, list, myFoods, calorieTarget, goals },
+    added: { entries, days: days.size, items: newItems.length, foods: newFoods.length, goals: newGoals.length },
   };
 }
 
@@ -62,6 +66,7 @@ export function describeMerge(added) {
   if (added.entries) parts.push(`${n(added.entries, 'food')} on ${n(added.days, 'day')}`);
   if (added.items) parts.push(n(added.items, 'list item'));
   if (added.foods) parts.push(n(added.foods, 'saved label'));
+  if (added.goals) parts.push(n(added.goals, 'custom goal'));
   if (!parts.length) return '';
   return parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`;
 }

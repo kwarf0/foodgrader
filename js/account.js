@@ -107,7 +107,7 @@ function push(field, value) {
     lastLog = plain(value);
     return;
   }
-  const name = { list: 'list', 'my-foods': 'myFoods', 'calorie-target': 'calorieTarget' }[field];
+  const name = { list: 'list', 'my-foods': 'myFoods', 'calorie-target': 'calorieTarget', goals: 'goals' }[field];
   track(setDoc(doc(db, 'users', uid), { [name]: plain(value), updatedAt: serverTimestamp() }, { merge: true }));
 }
 
@@ -126,15 +126,16 @@ function startSync(u) {
   let gotProfile;
   let gotDays;
   const ready = Promise.all([new Promise((r) => { gotProfile = r; }), new Promise((r) => { gotDays = r; })]);
-  let account = { log: {}, list: [], myFoods: [], calorieTarget: null };
+  let account = { log: {}, list: [], myFoods: [], calorieTarget: null, goals: [] };
 
   unsubscribers.push(onSnapshot(profileRef, { includeMetadataChanges: true }, (snap) => {
     const data = snap.data() || {};
-    account = { ...account, list: data.list || [], myFoods: data.myFoods || [], calorieTarget: data.calorieTarget ?? null };
+    account = { ...account, list: data.list || [], myFoods: data.myFoods || [], calorieTarget: data.calorieTarget ?? null, goals: data.goals || [] };
     if (!snap.metadata.fromCache || navigator.onLine === false) gotProfile();
     if (snap.metadata.hasPendingWrites) return; // our own change, already applied locally
     applyIfChanged('list', account.list, store.list);
     applyIfChanged('my-foods', account.myFoods, store.myFoods);
+    applyIfChanged('goals', account.goals, store.goals);
     if (account.calorieTarget != null) applyIfChanged('calorie-target', account.calorieTarget, store.calorieTarget);
     handlers.onData();
   }, (err) => setStatus('error', `Couldn’t load your account: ${err.message}`)));
@@ -167,6 +168,7 @@ function moveGuestData(u, guest, getAccount) {
     store.log = data.log; // each setter pushes its change to the account
     store.list = data.list;
     store.myFoods = data.myFoods;
+    store.goals = data.goals;
     if (data.calorieTarget != null) store.calorieTarget = data.calorieTarget;
     clearScope(null); // the guest copy now lives in the account
     const text = describeMerge(added);

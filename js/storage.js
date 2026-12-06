@@ -9,7 +9,7 @@ let scope = 'guest'; // 'guest' or a Firebase user id
 let onWrite = null; // (field, value) => void, set by the sync layer while signed in
 let quiet = false; // true while applying data that came FROM the account (don't echo it back)
 
-const SYNCED = ['log', 'list', 'my-foods', 'calorie-target'];
+const SYNCED = ['log', 'list', 'my-foods', 'calorie-target', 'goals'];
 const keyFor = (field, who = scope) => (who === 'guest' ? `foodgrader-${field}` : `foodgrader-u-${who}-${field}`);
 
 const read = (field, fallback, who) => {
@@ -43,6 +43,9 @@ export const store = {
     return n >= 500 && n <= 10000 ? n : 2000;
   },
   set calorieTarget(n) { write('calorie-target', Number(n)); },
+  /** Custom goals: [{ id, name, weights, alwaysCountProtein, targets }] (checked by sanitizeGoals before use) */
+  get goals() { return read('goals', []); },
+  set goals(list) { write('goals', list); },
 };
 
 /** Whose data the store reads and writes now: null for a guest, else the user id. */
@@ -66,10 +69,11 @@ export function guestData() {
     list: read('list', [], 'guest'),
     myFoods: read('my-foods', [], 'guest'),
     calorieTarget: read('calorie-target', null, 'guest'),
+    goals: read('goals', [], 'guest'),
   };
 }
 
-export const hasGuestData = (g = guestData()) => Object.keys(g.log).length > 0 || g.list.length > 0 || g.myFoods.length > 0;
+export const hasGuestData = (g = guestData()) => Object.keys(g.log).length > 0 || g.list.length > 0 || g.myFoods.length > 0 || g.goals.length > 0;
 
 /** Forget a scope's local copy (guest data after it moved into an account; an account's copy on sign-out). */
 export function clearScope(uid) {

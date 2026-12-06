@@ -31,7 +31,12 @@ const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
-page.on('dialog', (d) => { errors.push(`unexpected dialog: ${d.message()}`); d.dismiss(); });
+let expectConfirm = null; // set to a pattern to accept one expected confirm() pop-up
+page.on('dialog', (d) => {
+  if (expectConfirm && expectConfirm.test(d.message())) { expectConfirm = null; return d.accept(); }
+  errors.push(`unexpected dialog: ${d.message()}`);
+  return d.dismiss();
+});
 
 // Fake Open Food Facts.
 const fakeProducts = {
@@ -102,7 +107,7 @@ async function step(name, fn) {
 await page.goto(base);
 
 await step('page loads with goal chips and two empty slots', async () => {
-  assert.equal(await page.locator('.chip').count(), 5);
+  assert.equal(await page.locator('.chip[data-goal]').count(), 5);
   assert.equal(await page.locator('.search-form').count(), 2);
   assert.equal(await page.locator('#verdict').isHidden(), true);
 });
@@ -501,6 +506,80 @@ await step('List and Today follow the goal: "Cut sugar" regrades them', async ()
   // Froot Loops: D -> F when sugar counts double. Oats A × 2, Froot Loops F × 1: 8 / 3 = 2.7
   assert.equal(await text('.list-summary .gpa-num'), '2.7');
   assert.match(await page.locator('.shop-item').first().textContent(), /^F/);
+  await page.click('.chip[data-goal="general"]');
+});
+
+// ---------------------------------------------------------------- goals ----
+await step('Goals: create “Gym days” with the editor, previewing how foods would grade', async () => {
+  await page.click('text=＋ New goal');
+  await page.waitForSelector('#goal-editor[open]');
+  await page.fill('#goal-editor input[name=goal-name]', 'Gym days');
+  await page.locator('input[name=w-proteins]').fill('4'); // 3×
+  await page.locator('input[name=w-salt]').fill('3'); // 2×
+  await page.check('input[name=always-protein]');
+  await page.fill('input[name=t-proteins]', '120');
+  assert.equal(await text('#goal-editor .goal-summary'), 'Sodium counts 2×, protein 3×. Protein always counts. Daily targets: protein 120 g.');
+  // Nature Valley: protein ×3 lifts it from D to C (flagged as changed). Lay's: sodium ×2 keeps it an F.
+  const bar = page.locator('#goal-editor .goal-preview li', { hasText: 'Nature Valley' });
+  assert.match(await bar.textContent(), /D→C$/);
+  assert.equal(await bar.locator('.changed').count(), 1);
+  assert.match(await page.locator('#goal-editor .goal-preview li', { hasText: 'Lay' }).textContent(), /F→F$/);
+  await page.click('#goal-editor button[type=submit]');
+  await page.waitForSelector('#goal-editor', { state: 'hidden' });
+  assert.equal(await page.getAttribute('.chip[aria-checked="true"]', 'class'), 'chip custom');
+  assert.equal(await text('.chip[aria-checked="true"]'), '⭐ Gym days');
+  assert.match(await text('#goal-note'), /^Sodium counts 2×, protein 3×/);
+  assert.equal(await text('#goal-edit'), '✏️ Edit');
+});
+
+await step('Goals: grades, the bars and Today’s targets follow the custom goal', async () => {
+  await go('compare');
+  await page.click('text=Two cereals');
+  await page.waitForFunction(() => document.querySelector('#verdict h2')?.textContent.includes('Quaker'));
+  assert.match(await text('#slot-a .bars'), /Sodium 2×/);
+  assert.match(await text('#slot-a .bars'), /Protein 3×/);
+  await go('today');
+  assert.match(await text('.dv'), /Protein[\d.]+ \/ 120 g/);
+  assert.match(await text('#view-today .fine-print'), /Targets from your goal “Gym days”/);
+});
+
+await step('Goals: “Customize” copies a built-in goal into the editor', async () => {
+  await page.click('.chip[data-goal="low-sugar"]');
+  assert.equal(await text('#goal-edit'), '✏️ Customize');
+  await page.click('#goal-edit');
+  assert.equal(await page.inputValue('#goal-editor input[name=goal-name]'), 'My “Cut sugar”');
+  assert.equal(await page.inputValue('input[name=w-sugars]'), '3'); // 2×
+  await page.click('#goal-editor >> text=Cancel');
+  assert.equal(await page.locator('.chip.custom').count(), 1, 'cancel saves nothing');
+});
+
+await step('Goals: edit, survive a reload, delete with undo', async () => {
+  await page.click('.chip.custom');
+  await page.click('#goal-edit');
+  await page.fill('#goal-editor input[name=goal-name]', 'Lifting');
+  await page.click('#goal-editor button[type=submit]');
+  assert.equal(await text('.chip.custom'), '⭐ Lifting');
+  await page.reload();
+  assert.equal(await text('.chip[aria-checked="true"]'), '⭐ Lifting');
+  await page.click('#goal-edit');
+  expectConfirm = /^Delete the goal “Lifting”\?$/;
+  await page.click('#goal-editor >> text=Delete');
+  assert.equal(await page.locator('.chip.custom').count(), 0);
+  assert.equal(await page.getAttribute('.chip[data-goal="general"]', 'aria-checked'), 'true');
+  await page.click('#toast >> text=Undo');
+  assert.equal(await text('.chip[aria-checked="true"]'), '⭐ Lifting');
+});
+
+await step('Goals: tampered saved goals are cleaned up, never trusted', async () => {
+  await page.evaluate(() => localStorage.setItem('foodgrader-goals', JSON.stringify([
+    { id: 'custom-evil', name: '<img src=x onerror=alert(1)>', weights: { sugars: 999, proteins: -5 }, targets: { calories: -1 } },
+    { id: 'not-a-goal-id', name: 'skip me' },
+  ])));
+  await page.reload();
+  assert.equal(await page.locator('.chip.custom').count(), 1);
+  assert.equal(await text('.chip.custom'), '⭐ <img src=x onerror=alert(1)>'); // shown as text
+  await page.click('.chip.custom');
+  assert.equal(await text('#goal-note'), 'Sugar counts 3×, protein ½×.');
   await page.click('.chip[data-goal="general"]');
 });
 

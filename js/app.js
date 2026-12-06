@@ -10,19 +10,26 @@ import { initPicker, openPicker } from './picker.js';
 import { renderToday, recentFoods, logEntry } from './views/today.js';
 import { renderList, addListItem } from './views/list.js';
 import { setupAccount } from './account-ui.js';
+import { resolveGoal, sanitizeGoals, newGoal, dailyTargets, weightLabel, MAX_CUSTOM_GOALS } from './goals.js';
+import { setupGoalEditor, openGoalEditor } from './goal-editor.js';
 
 const VIEWS = ['compare', 'today', 'list'];
 const viewFromHash = () => (VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'compare');
 
 const state = {
   view: viewFromHash(),
-  goal: localStorage.getItem('foodgrader-goal') in GOALS ? localStorage.getItem('foodgrader-goal') : 'general',
+  goal: localStorage.getItem('foodgrader-goal') || 'general', // a built-in key or a custom goal's id
   slots: { a: null, b: null }, // each: { input, source, label? } | { loading } | null
   errors: { a: '', b: '' },
   // Name search per slot: { query, loading, results: [...], error }; drafts keep half-typed text.
   search: { a: null, b: null },
   drafts: { a: '', b: '' },
 };
+
+/** The goal in use, as an object (custom goals come from this device or the account). */
+const customGoals = () => sanitizeGoals(store.goals);
+const activeGoal = () => resolveGoal(state.goal, customGoals());
+const setGoal = (id) => { state.goal = id; localStorage.setItem('foodgrader-goal', id); render(); };
 
 const SOURCE_NAMES = { off: 'Open Food Facts', usda: 'USDA FoodData Central', manual: 'Entered by hand' };
 const sourceName = (slot) => (slot.source === 'manual' && slot.label?.code ? 'Your corrected label' : SOURCE_NAMES[slot.source]);
@@ -76,7 +83,8 @@ function addToList(pickedOrText, qty = 1) {
 }
 
 const todayCtx = () => ({
-  goal: state.goal,
+  goal: activeGoal(),
+  targets: dailyTargets(activeGoal(), store.calorieTarget),
   rerender: render,
   toast,
   addFood: (day) => openPicker({
@@ -87,7 +95,7 @@ const todayCtx = () => ({
 });
 
 const listCtx = () => ({
-  goal: state.goal,
+  goal: activeGoal(),
   rerender: render,
   toast,
   addItem: () => openPicker({
@@ -126,12 +134,45 @@ function setupTabs() {
 
 // ---------------------------------------------------------------- goals ----
 function renderGoals() {
-  const box = $('#goals');
-  box.replaceChildren(...Object.entries(GOALS).map(([key, g]) => el('button', {
-    class: 'chip', type: 'button', role: 'radio', 'aria-checked': String(key === state.goal), 'data-goal': key,
-    onclick: () => { state.goal = key; localStorage.setItem('foodgrader-goal', key); render(); },
-  }, g.label)));
-  $('#goal-note').textContent = GOALS[state.goal].note;
+  const goal = activeGoal();
+  const customs = customGoals();
+  const chip = (id, label, extra = '') => el('button', {
+    class: `chip ${extra}`, type: 'button', role: 'radio', 'aria-checked': String(id === goal.id), 'data-goal': id,
+    onclick: () => setGoal(id),
+  }, label);
+  $('#goals').replaceChildren(
+    ...Object.entries(GOALS).map(([key, g]) => chip(key, g.label)),
+    ...customs.map((g) => chip(g.id, `⭐ ${g.name}`, 'custom')),
+    customs.length < MAX_CUSTOM_GOALS
+      ? el('button', { class: 'chip add-goal', type: 'button', onclick: () => editGoal(newGoal(goal.custom ? 'general' : goal.id), true) }, '＋ New goal')
+      : null,
+  );
+  $('#goal-note').textContent = goal.note;
+  const edit = $('#goal-edit');
+  edit.textContent = goal.custom ? '✏️ Edit' : goal.id === 'general' ? '' : '✏️ Customize';
+  edit.hidden = !edit.textContent;
+  edit.onclick = () => (goal.custom ? editGoal(customs.find((g) => g.id === goal.id), false) : editGoal(newGoal(goal.id), true));
+}
+
+function editGoal(goal, isNew) {
+  openGoalEditor({
+    goal, isNew, calorieTarget: store.calorieTarget,
+    onSave: (saved) => {
+      const list = customGoals();
+      const i = list.findIndex((g) => g.id === saved.id);
+      if (i >= 0) list[i] = saved;
+      else list.push(saved);
+      store.goals = list;
+      setGoal(saved.id);
+      toast(isNew ? `Goal “${saved.name}” created and switched on` : `Goal “${saved.name}” saved`);
+    },
+    onDelete: (id) => {
+      const before = store.goals;
+      store.goals = customGoals().filter((g) => g.id !== id);
+      setGoal('general');
+      toast('Goal deleted', { label: 'Undo', run: () => { store.goals = before; setGoal(id); } });
+    },
+  });
 }
 
 // ---------------------------------------------------------------- slots ----
@@ -178,7 +219,7 @@ function renderGraded(slotEl, key, result) {
       const good = c.effect < 0 || ['proteins', 'fiber', 'fruits_vegetables_legumes'].includes(c.id);
       const pct = Math.round((100 * c.points) / (c.max || 1));
       return el('li', { class: c.counted ? '' : 'off', title: c.counted ? '' : "Doesn't count: this food is high in sugar, fat or sodium" },
-        el('span', {}, c.label, c.weight > 1 ? ' ×2' : ''),
+        el('span', {}, c.label, c.weight !== 1 ? ` ${weightLabel(c.weight)}` : ''),
         el('span', { class: `bar ${good ? 'good' : 'bad'}` }, el('i', { style: `width:${pct}%` })),
         el('span', { class: 'val' }, usAmount(c, basis.amount).text));
     }));
@@ -330,7 +371,7 @@ function renderVerdict(cmp) {
   if (cmp.winner === null) headline = 'Not enough information';
   else if (cmp.winner === 'tie') headline = "It's a tie — pick the one you like";
   else headline = `Buy ${name(cmp.winner)}`;
-  const goal = GOALS[state.goal].label.toLowerCase();
+  const goal = activeGoal().label.toLowerCase();
   const decided = cmp.winner === 'a' || cmp.winner === 'b';
   const loser = cmp.winner === 'a' ? 'b' : 'a';
   const why = decided ? cmp.reasons.filter((r) => r.favors === cmp.winner) : cmp.reasons;
@@ -359,10 +400,10 @@ function render() {
   const results = {};
   for (const k of ['a', 'b']) {
     const s = state.slots[k];
-    if (s && s.input) results[k] = gradeFood(s.input, state.goal);
+    if (s && s.input) results[k] = gradeFood(s.input, activeGoal());
   }
   let cmp = null;
-  if (results.a && results.b) cmp = compareFoods(state.slots.a.input, state.slots.b.input, state.goal);
+  if (results.a && results.b) cmp = compareFoods(state.slots.a.input, state.slots.b.input, activeGoal());
   for (const k of ['a', 'b']) renderSlot(k, results[k], cmp && cmp.winner === k);
   renderVerdict(cmp);
 }
@@ -506,7 +547,8 @@ function setupSettings() {
 }
 
 store.log = pruneLog(store.log); // keep 90 days
-initPicker({ openManual, scan, goal: () => state.goal });
+initPicker({ openManual, scan, goal: () => activeGoal() });
+setupGoalEditor();
 setupTabs();
 setupManual();
 setupSettings();

@@ -4,6 +4,7 @@ rules_version = '2';
 //   users/{uid}             calorie target, shopping list, saved labels
 //   users/{uid}/days/{day}  the food log for one day ("2026-12-06")
 // Everything else is denied. Tested in test-rules/rules.test.mjs.
+//   users/{uid} also holds custom goals (at most 20).
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -12,10 +13,11 @@ service cloud.firestore {
     }
 
     function validProfile(d) {
-      return d.keys().hasOnly(['calorieTarget', 'list', 'myFoods', 'updatedAt'])
+      return d.keys().hasOnly(['calorieTarget', 'list', 'myFoods', 'goals', 'updatedAt'])
         && (!('calorieTarget' in d) || (d.calorieTarget is number && d.calorieTarget >= 500 && d.calorieTarget <= 10000))
         && (!('list' in d) || (d.list is list && d.list.size() <= 300))
-        && (!('myFoods' in d) || (d.myFoods is list && d.myFoods.size() <= 50));
+        && (!('myFoods' in d) || (d.myFoods is list && d.myFoods.size() <= 50))
+        && (!('goals' in d) || (d.goals is list && d.goals.size() <= 20));
     }
 
     match /users/{uid} {
