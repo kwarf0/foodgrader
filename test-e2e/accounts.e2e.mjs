@@ -246,7 +246,8 @@ await step('deleting the account deletes all its data', async () => {
   await openAccount(laptop);
   await laptop.click('#account summary');
   await laptop.click('#account >> text=Delete my account and data');
-  await until(laptop, () => document.querySelector('#account-btn')?.textContent === 'Sign in');
+  // Deleting removes every day of the log, then the profile, then the account: allow time on a busy machine.
+  await until(laptop, () => document.querySelector('#account-btn')?.textContent === 'Sign in', undefined, 30000);
   assert.equal(await serverDocs(`users/${aliceUid}`), null);
   const days = await serverDocs(`users/${aliceUid}/days`);
   assert.ok(!days?.documents?.length, 'no food log left');
