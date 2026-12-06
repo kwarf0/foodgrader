@@ -15,7 +15,8 @@ const SDK = '../vendor/firebase/13.4.0';
 
 // Local testing against the Firebase emulators: http://localhost:8080/?emulator
 const EMULATOR = new URLSearchParams(location.search).has('emulator') && ['localhost', '127.0.0.1'].includes(location.hostname);
-const config = firebaseConfig || (EMULATOR ? { apiKey: 'demo-key', authDomain: 'localhost', projectId: 'demo-foodgrader', appId: 'demo' } : null);
+// Test mode always uses a stand-in project, never the real one.
+const config = EMULATOR ? { apiKey: 'demo-key', authDomain: 'localhost', projectId: 'demo-foodgrader', appId: 'demo' } : firebaseConfig;
 
 export const accountsEnabled = () => Boolean(config);
 
