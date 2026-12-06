@@ -9,6 +9,7 @@ import { makeEntry, makeListItem, dayKey, pruneLog } from './tracker.js';
 import { initPicker, openPicker } from './picker.js';
 import { renderToday, recentFoods, logEntry } from './views/today.js';
 import { renderList, addListItem } from './views/list.js';
+import { setupAccount } from './account-ui.js';
 
 const VIEWS = ['compare', 'today', 'list'];
 const viewFromHash = () => (VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'compare');
@@ -511,3 +512,4 @@ setupManual();
 setupSettings();
 setupSamples();
 render();
+setupAccount(() => render()); // turns on sign-in when js/firebase-config.js has a config

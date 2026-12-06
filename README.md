@@ -18,8 +18,11 @@ day, and grades your shopping list. Three tabs:
 - **Two food databases:** [Open Food Facts](https://world.openfoodfacts.org) (worldwide),
   then [USDA FoodData Central](https://fdc.nal.usda.gov) (~450,000 US brands) as a backup.
 - **My foods:** labels you type in are saved on your phone, so you enter each food once.
-- **Private by design:** the log, list, saved labels and settings stay in your browser's
-  local storage. There is no server and no account; the log keeps the last 90 days.
+- **Accounts (optional):** sign in with Google or email + password to keep your food log,
+  shopping list, saved labels and calorie target in your account and use them on any device,
+  live-synced. Without an account everything stays on the device. Signing in moves what the
+  device already has into the account; signing out removes it from the device. Each person
+  can only ever read their own data (enforced and tested by `firestore.rules`).
 - **Fix wrong data:** "Doesn't match your package? Fix it" opens the label form pre-filled with
   the database's numbers. Your corrected version is used for that barcode from then on.
 - **Goals:** general health, cut sugar, cut salt, more protein, more fiber.
@@ -52,6 +55,24 @@ Impossible numbers (more than 100 g of something per 100 g, more calories than p
 a drink saltier than seawater, ...) mean no grade: the app hides the entry's name, asks you
 to type the label in, and links to the entry so it can be fixed.
 
+## Accounts setup (Firebase)
+
+Accounts use Firebase Authentication and Cloud Firestore (free tier). Until
+`js/firebase-config.js` has a config, the app runs without accounts.
+
+1. [console.firebase.google.com](https://console.firebase.google.com) → **Create a project**.
+2. **Build → Authentication → Get started** → enable **Email/Password** and **Google**.
+   Under **Settings → Authorized domains**, add `kwarf0.github.io`.
+3. **Build → Firestore Database → Create database** (production mode).
+4. **Firestore → Rules**: replace everything with the contents of [`firestore.rules`](firestore.rules)
+   and click **Publish**. Without this step nobody can save anything.
+5. **⚙️ Project settings → Your apps → `</>` Web app** → copy the `firebaseConfig` object into
+   `js/firebase-config.js` (its values are public by design; the rules protect the data).
+
+Data model: `users/{uid}` holds `calorieTarget`, `list` and `myFoods`; `users/{uid}/days/{date}`
+holds that day's `entries`. The app keeps a local copy, so it stays fast and works offline;
+changes made offline sync when the connection returns.
+
 ## The USDA key
 
 US lookups work out of the box with the shared `DEMO_KEY`, which allows only a few lookups
@@ -67,8 +88,10 @@ stored only in that browser's local storage; it is never in this repository.
 | Full pipeline from raw nutrition facts | **223/224 (99.6%)** graded products match, never more than one grade off, never more generous than official |
 | US products: printed label vs. USDA's separate per-100 g listing, 142 real foods | **141/142 (99.3%)** same grade |
 | Bad data caught | 4 real entries with impossible numbers refused (the official system graded them anyway) |
-| Unit tests (thresholds, edge cases, goals, label conversion, safety) | `npm test` — 55 tests |
+| Unit tests (thresholds, edge cases, goals, label conversion, safety) | `npm test` — 60 tests |
 | Browser end-to-end tests (demo, goals, search, both databases, errors, code injection, vandalized entries, manual entry, corrections, settings, My foods, food log, food GPA, shopping list) | `npm run e2e` — 29 checks |
+| Database security rules: own data only, no reading others', no signed-out access, data shape and size limits. Deliberately loosening the rules makes these tests fail. | `npm run test:rules` — 7 tests |
+| Accounts in a real browser: sign-up, moving guest data in, sync, reload, sign-out, two people on one phone, wrong-password errors, a second device in live sync, account deletion | `npm run e2e:accounts` — 13 checks |
 
 Details, including every disagreement and the bugs the checks caught:
 [docs/verification-report.md](docs/verification-report.md).
@@ -79,7 +102,10 @@ It's a static site — no build step, no API keys.
 
 ```bash
 npm start            # serves on http://localhost:8080
+npm install          # test tools (Firebase emulators need Java)
 npm test             # unit + real-product agreement tests (Node 20+)
+npm run test:rules   # database security rules, against the Firestore emulator
+npm run e2e:accounts # sign-in and sync in a browser, against the Auth + Firestore emulators
 npm run e2e          # browser tests (needs Playwright)
 npm run report       # regenerate docs/verification-report.md
 npm run list         # regenerate docs/product-list.md
@@ -104,7 +130,13 @@ js/views/list.js            shopping list
 js/picker.js                "Add a food" dialog (search, barcode, scan, label, how much)
 js/tracker.js               log and list math: totals, food GPA, history (pure, tested)
 js/foods.js                 finding foods: barcodes, name search, results
-js/storage.js, js/dom.js    saved data (localStorage) and small DOM helpers
+js/storage.js, js/dom.js    saved data (localStorage, per account) and small DOM helpers
+js/account.js               Firebase sign-in and two-way sync
+js/account-ui.js            sign-in dialog and account button
+js/sync-merge.js            merging guest data into an account (pure, tested)
+js/firebase-config.js       your Firebase project's web config (null = no accounts)
+firestore.rules             who may read and write what (tested in test-rules/)
+vendor/firebase/            Firebase JS SDK 13.4.0 (Apache-2.0), served with the site
 js/samples.js               bundled real US products for the offline demo
 test/                       unit tests + real-product agreement tests
 test-e2e/                   browser tests

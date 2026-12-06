@@ -1,0 +1,35 @@
+rules_version = '2';
+
+// FoodGrader's database rules. Each person can read and write ONLY their own data:
+//   users/{uid}             calorie target, shopping list, saved labels
+//   users/{uid}/days/{day}  the food log for one day ("2026-12-06")
+// Everything else is denied. Tested in test-rules/rules.test.mjs.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    function validProfile(d) {
+      return d.keys().hasOnly(['calorieTarget', 'list', 'myFoods', 'updatedAt'])
+        && (!('calorieTarget' in d) || (d.calorieTarget is number && d.calorieTarget >= 500 && d.calorieTarget <= 10000))
+        && (!('list' in d) || (d.list is list && d.list.size() <= 300))
+        && (!('myFoods' in d) || (d.myFoods is list && d.myFoods.size() <= 50));
+    }
+
+    match /users/{uid} {
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid) && validProfile(request.resource.data);
+
+      match /days/{day} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && day.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+          && request.resource.data.keys().hasOnly(['entries', 'updatedAt'])
+          && request.resource.data.entries is list
+          && request.resource.data.entries.size() <= 200;
+      }
+    }
+  }
+}

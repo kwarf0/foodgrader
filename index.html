@@ -10,8 +10,11 @@
 </head>
 <body>
   <header class="top">
-    <h1>Food<span>Grader</span></h1>
-    <p class="tagline">Which one should I buy?</p>
+    <div>
+      <h1>Food<span>Grader</span></h1>
+      <p class="tagline">Which one should I buy?</p>
+    </div>
+    <button class="account-btn" type="button" id="account-btn" hidden></button>
   </header>
 
   <nav class="tabs" role="tablist" aria-label="FoodGrader">
@@ -121,6 +124,16 @@
         <button class="btn link" type="button" id="picker-close" aria-label="Close">✕</button>
       </div>
       <div id="picker-body"></div>
+    </div>
+  </dialog>
+
+  <dialog id="account" aria-labelledby="account-title">
+    <div class="account-box">
+      <div class="picker-head">
+        <h2 id="account-title">Your account</h2>
+        <button class="btn link" type="button" id="account-close" aria-label="Close">✕</button>
+      </div>
+      <div id="account-body"></div>
     </div>
   </dialog>
 

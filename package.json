@@ -9,7 +9,14 @@
     "report": "node scripts/agreement-report.mjs",
     "list": "node scripts/product-list.mjs",
     "e2e": "node test-e2e/app.e2e.mjs",
-    "start": "python3 -m http.server 8080"
+    "start": "python3 -m http.server 8080",
+    "test:rules": "firebase emulators:exec --project demo-foodgrader --only firestore \"node --test test-rules/*.test.mjs\"",
+    "e2e:accounts": "firebase emulators:exec --project demo-foodgrader --only auth,firestore \"node test-e2e/accounts.e2e.mjs\""
   },
-  "license": "MIT"
+  "license": "MIT",
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^6.0.0",
+    "firebase": "^13.4.0",
+    "firebase-tools": "^15.38.1"
+  }
 }

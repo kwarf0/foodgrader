@@ -22,8 +22,9 @@ export function el(tag, attrs = {}, ...children) {
 let toastTimer;
 export function toast(message, action) {
   const box = $('#toast');
-  box.replaceChildren(el('span', {}, message),
-    action ? el('button', { class: 'btn link', type: 'button', onclick: () => { box.hidden = true; action.run(); } }, action.label) : null);
+  const parts = [el('span', {}, message)];
+  if (action) parts.push(el('button', { class: 'btn link', type: 'button', onclick: () => { box.hidden = true; action.run(); } }, action.label));
+  box.replaceChildren(...parts); // (replaceChildren would print a null as the text "null")
   box.hidden = false;
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { box.hidden = true; }, 5000);
