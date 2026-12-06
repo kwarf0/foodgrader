@@ -95,7 +95,7 @@ stored only in that browser's local storage; it is never in this repository.
 | Unit tests (thresholds, edge cases, goals, label conversion, safety) | `npm test` — 69 tests |
 | Browser end-to-end tests (demo, goals, search, both databases, errors, code injection, vandalized entries, manual entry, corrections, settings, My foods, food log, food GPA, shopping list) | `npm run e2e` — 34 checks |
 | Database security rules: own data only, no reading others', no signed-out access, data shape and size limits. Deliberately loosening the rules makes these tests fail. | `npm run test:rules` — 7 tests |
-| Accounts in a real browser: sign-up, moving guest data in, sync, reload, sign-out, two people on one phone, wrong-password errors, a second device in live sync, account deletion | `npm run e2e:accounts` — 13 checks |
+| Accounts in a real browser: sign-up, moving guest data in, sync, reload, sign-out, two people on one phone, wrong-password errors, a second device in live sync, a change refused by out-of-date rules (kept, then retried), account deletion | `npm run e2e:accounts` — 14 checks |
 
 Details, including every disagreement and the bugs the checks caught:
 [docs/verification-report.md](docs/verification-report.md).

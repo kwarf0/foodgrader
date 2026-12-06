@@ -80,35 +80,66 @@ function openDb() {
 }
 
 // ------------------------------------------------------------------ push ----
-function track(promise) {
+const FIELD_NAMES = { log: 'food log', list: 'shopping list', 'my-foods': 'saved labels', 'calorie-target': 'calorie target', goals: 'custom goals' };
+const READ_LOCAL = { log: () => store.log, list: () => store.list, 'my-foods': () => store.myFoods, 'calorie-target': () => store.calorieTarget, goals: () => store.goals };
+
+// Changes the account refused (e.g. database rules not updated yet). Until a later change
+// is accepted, they are kept on this device and NOT overwritten by the account's copy:
+// a refused save must never make someone's data disappear.
+const refused = new Set();
+const lastSent = {}; // field -> the value most recently sent (restored if the account refuses it)
+export const refusedFields = () => [...refused].map((f) => FIELD_NAMES[f]);
+
+function errorText() {
+  return `Your account didn’t accept the latest change to your ${refusedFields().join(' and ')}. It’s kept on this device; tap “Try again” later.`;
+}
+
+function track(promise, field) {
   pending++;
   setStatus(navigator.onLine === false ? 'offline' : 'syncing');
   promise.then(() => {
     pending--;
-    if (!pending) setStatus('saved');
+    refused.delete(field);
+    if (!pending) setStatus(refused.size ? 'error' : 'saved', refused.size ? errorText() : '');
   }, (err) => {
     pending--;
-    setStatus('error', err?.code === 'permission-denied'
-      ? 'Your account refused this change. Sign out and in again.'
-      : `Not saved to your account: ${err?.message || err}`);
+    if (err?.code === 'permission-denied') {
+      refused.add(field);
+      // Firestore rolls a refused write back in its cache (and may already have told us so);
+      // put back exactly what this device sent.
+      if (field in lastSent) applyRemote(field, lastSent[field]);
+      handlers.onData();
+      setStatus('error', errorText());
+    } else {
+      setStatus('error', `Not saved to your account: ${err?.message || err}`);
+    }
   });
+}
+
+/** Send everything the account refused again (e.g. after the database rules were fixed). */
+export function retryRefused() {
+  for (const field of [...refused]) {
+    if (field === 'log') lastLog = {}; // resend every day
+    push(field, READ_LOCAL[field]());
+  }
 }
 
 function push(field, value) {
   if (!user || !db) return;
+  lastSent[field] = plain(value);
   const { doc, setDoc, deleteDoc, serverTimestamp } = fb.firestore;
   const uid = user.uid;
   if (field === 'log') {
     const { changed, removed } = diffLog(lastLog, value);
     for (const day of changed) {
-      track(setDoc(doc(db, 'users', uid, 'days', day), { entries: plain(value[day]), updatedAt: serverTimestamp() }));
+      track(setDoc(doc(db, 'users', uid, 'days', day), { entries: plain(value[day]), updatedAt: serverTimestamp() }), 'log');
     }
-    for (const day of removed) track(deleteDoc(doc(db, 'users', uid, 'days', day)));
+    for (const day of removed) track(deleteDoc(doc(db, 'users', uid, 'days', day)), 'log');
     lastLog = plain(value);
     return;
   }
   const name = { list: 'list', 'my-foods': 'myFoods', 'calorie-target': 'calorieTarget', goals: 'goals' }[field];
-  track(setDoc(doc(db, 'users', uid), { [name]: plain(value), updatedAt: serverTimestamp() }, { merge: true }));
+  track(setDoc(doc(db, 'users', uid), { [name]: plain(value), updatedAt: serverTimestamp() }, { merge: true }), field);
 }
 
 // ------------------------------------------------------------------ pull ----
@@ -180,6 +211,7 @@ function moveGuestData(u, guest, getAccount) {
 export const hasUnsavedChanges = () => pending > 0;
 
 function applyIfChanged(field, remote, local) {
+  if (refused.has(field)) return false; // keep this device's version until the account accepts it
   if (JSON.stringify(remote) === JSON.stringify(local)) return false;
   applyRemote(field, remote);
   return true;
@@ -201,6 +233,7 @@ async function stopSync() {
     } catch { /* another tab still has it open: it is cleared when that tab closes */ }
   }
   pending = 0;
+  refused.clear();
   setStatus('idle');
 }
 

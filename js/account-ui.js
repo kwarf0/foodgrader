@@ -5,6 +5,7 @@ import { store, hasGuestData, guestData } from './storage.js';
 import {
   accountsEnabled, initAccount, currentUser, syncStatus, hasUnsavedChanges,
   signInWithGoogle, signInWithEmail, createAccount, resetPassword, signOutUser, deleteAccount,
+  refusedFields, retryRefused,
 } from './account.js';
 import { friendlyAuthError } from './sync-merge.js';
 
@@ -136,6 +137,7 @@ function drawSignedIn(body, user, note) {
         el('p', { class: 'food-name' }, user.displayName || user.email),
         user.displayName && user.email ? el('p', { class: 'food-meta' }, user.email) : null)),
     el('p', { class: `sync-line ${status.state}` }, status.state === 'error' ? `⚠️ ${status.message}` : STATUS_TEXT[status.state] || 'Connecting…'),
+    refusedFields().length ? el('button', { class: 'btn retry-btn', type: 'button', onclick: () => retryRefused() }, '↻ Try again') : null,
     el('p', { class: 'hint' }, `In your account: ${days} day${days === 1 ? '' : 's'} of food log, ${store.list.length} list item${store.list.length === 1 ? '' : 's'}, ${store.myFoods.length} saved label${store.myFoods.length === 1 ? '' : 's'}.`),
     el('button', { class: 'btn primary', type: 'button', disabled: busy, onclick: signOut }, 'Sign out'),
     note,

@@ -33,6 +33,19 @@ const base = `http://localhost:${server.address().port}/?emulator`;
 await fetch(`${AUTH}/emulator/v1/projects/${PROJECT}/accounts`, { method: 'DELETE' });
 await fetch(`${FIRESTORE}/emulator/v1/projects/${PROJECT}/databases/(default)/documents`, { method: 'DELETE' });
 
+/** Load database rules into the emulator (to replay a project whose rules are out of date). */
+async function loadRules(content) {
+  const res = await fetch(`${FIRESTORE}/emulator/v1/projects/${PROJECT}:securityRules`, {
+    method: 'PUT', body: JSON.stringify({ rules: { files: [{ name: 'firestore.rules', content }] } }),
+  });
+  assert.ok(res.ok, `loading rules failed: ${res.status}`);
+}
+const currentRules = await readFile(join(fileURLToPath(new URL('..', import.meta.url)), 'firestore.rules'), 'utf8');
+// The rules as they were before custom goals existed (what the live project had at first).
+const rulesWithoutGoals = currentRules
+  .replace("'myFoods', 'goals', 'updatedAt'", "'myFoods', 'updatedAt'")
+  .replace(/\n\s*&& \(!\('goals' in d\)[^\n]*\);/, ';');
+
 /** Read what the database really holds (as an admin, bypassing the rules). */
 async function serverDocs(path) {
   const res = await fetch(`${FIRESTORE}/v1/projects/${PROJECT}/databases/(default)/documents/${path}`, { headers: { Authorization: 'Bearer owner' } });
@@ -137,6 +150,26 @@ await step('changes while signed in are saved to the account', async () => {
   await until(phone, () => document.querySelector('#account-btn')?.classList.contains('saved'));
   const days = await serverDocs(`users/${aliceUid}/days`);
   assert.match(JSON.stringify(days.documents[0].fields.entries), /"servings":\{"doubleValue":1\.5\}/);
+});
+
+await step('if the account refuses a change (out-of-date rules), nothing disappears; “Try again” sends it later', async () => {
+  assert.notEqual(rulesWithoutGoals, currentRules);
+  await loadRules(rulesWithoutGoals);
+  await phone.click('text=＋ New goal');
+  await phone.fill('#goal-editor input[name=goal-name]', 'Gym days');
+  await phone.click('#goal-editor button[type=submit]');
+  await until(phone, () => document.querySelector('#account-btn')?.classList.contains('error'));
+  await phone.waitForTimeout(1500); // give any rolled-back copy time to arrive
+  assert.equal(await phone.textContent('.chip.custom'), '⭐ Gym days', 'the goal is still there');
+  await openAccount(phone);
+  assert.match(await phone.textContent('.sync-line'), /didn’t accept the latest change to your custom goals\. It’s kept on this device/);
+  // The database rules get updated; "Try again" sends the goal.
+  await loadRules(currentRules);
+  await phone.click('#account .retry-btn');
+  await until(phone, () => document.querySelector('.sync-line')?.textContent === 'Saved to your account');
+  const profile = await serverDocs(`users/${aliceUid}`);
+  assert.match(JSON.stringify(profile.fields.goals), /Gym days/);
+  await closeAccount(phone);
 });
 
 await step('staying signed in across a reload', async () => {
