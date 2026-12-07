@@ -57,7 +57,7 @@ export function sanitizeGoal(raw) {
     const n = Number(v);
     if (Number.isFinite(n) && n >= f.min && n <= f.max) targets[f.id] = Math.round(n);
   }
-  return { id: raw.id, name, weights, alwaysCountProtein: Boolean(raw.alwaysCountProtein), targets };
+  return { id: raw.id, name, weights, alwaysCountProtein: Boolean(raw.alwaysCountProtein), gain: Boolean(raw.gain), targets };
 }
 
 export const sanitizeGoals = (list) => (Array.isArray(list) ? list.map(sanitizeGoal).filter(Boolean).slice(0, MAX_CUSTOM_GOALS) : []);
@@ -76,6 +76,7 @@ export function newGoal(from = 'general', now = Date.now()) {
     name: typeof from === 'object' ? `${from.name || from.label} (copy)` : builtinName,
     weights: { ...base.weights },
     alwaysCountProtein: Boolean(base.alwaysCountProtein),
+    gain: Boolean(base.gain),
     targets: { ...(base.targets || {}) },
   });
 }
@@ -87,6 +88,7 @@ export function describeGoal(goal) {
   const sentences = [];
   sentences.push(parts.length ? `${parts.join(', ')}.` : 'The standard grading formula.');
   if (goal.alwaysCountProtein) sentences.push('Protein always counts.');
+  if (goal.gain) sentences.push('Calories are a goal to reach.');
   const t = Object.entries(goal.targets || {});
   if (t.length) {
     sentences.push(`Daily targets: ${t.map(([id, v]) => {
@@ -106,7 +108,7 @@ export function resolveGoal(id, customGoals = []) {
   const custom = customGoals.find((g) => g.id === id);
   if (custom) return { ...custom, label: custom.name, note: describeGoal(custom), custom: true };
   const key = id in GOALS ? id : 'general';
-  return { id: key, ...GOALS[key], targets: {}, custom: false };
+  return { id: key, ...GOALS[key], gain: Boolean(GOALS[key].gain), targets: {}, custom: false };
 }
 
 /** Today's targets: the goal's own, else the calorie target from Settings and the FDA daily values. */

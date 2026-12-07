@@ -18,14 +18,14 @@ const gym = sanitizeGoal({
 
 test('a custom goal is cleaned up: known fields, allowed strengths, targets in range', () => {
   assert.deepEqual(gym, {
-    id: 'custom-gym', name: 'Gym days', weights: { proteins: 3, salt: 2 }, alwaysCountProtein: true,
+    id: 'custom-gym', name: 'Gym days', weights: { proteins: 3, salt: 2 }, alwaysCountProtein: true, gain: false,
     targets: { proteins: 120, calories: 2800 },
   });
   const messy = sanitizeGoal({
     id: 'custom-x', name: '', weights: { sugars: 2.2, fiber: 0.1, energy: 'lots', isAdmin: 5 },
     targets: { sodiumMg: 1500, fiber: -3, calories: 99999, protein: 10 }, extra: true,
   });
-  assert.deepEqual(messy, { id: 'custom-x', name: 'My goal', weights: { sugars: 2, fiber: 0.5 }, alwaysCountProtein: false, targets: { sodiumMg: 1500 } });
+  assert.deepEqual(messy, { id: 'custom-x', name: 'My goal', weights: { sugars: 2, fiber: 0.5 }, alwaysCountProtein: false, gain: false, targets: { sodiumMg: 1500 } });
   assert.equal(sanitizeGoal({ id: 'admin', name: 'x' }), null); // ids are always custom-…
   assert.equal(sanitizeGoal(null), null);
   assert.equal(sanitizeGoals(Array.from({ length: 30 }, (_, i) => ({ id: `custom-${i}` }))).length, MAX_CUSTOM_GOALS);
@@ -97,4 +97,31 @@ test('daily targets: the goal’s own, else Settings and FDA daily values', () =
     { calories: 1800, sugars: 50, saturatedFat: 20, sodiumMg: 2300, proteins: 50, fiber: 28 });
   assert.deepEqual(dailyTargets(gym, 1800),
     { calories: 2800, sugars: 50, saturatedFat: 20, sodiumMg: 2300, proteins: 120, fiber: 28 });
+});
+
+// Peanut butter per 100 g (USDA): calorie-dense, high in protein: healthy for gaining weight.
+const peanutButter = { name: 'Peanut butter', energyKj: 2460, sugars: 9.2, fat: 50, saturatedFat: 10.3, salt: 1.15, proteins: 25, fiber: 6 };
+
+test('“Gain weight” goal: calorie-dense, protein-rich foods aren’t punished for their calories', () => {
+  const gain = resolveGoal('gain-weight');
+  assert.equal(gain.label, 'Gain weight');
+  assert.equal(gain.gain, true);
+  assert.equal(resolveGoal('general').gain, false);
+  const general = gradeFood(peanutButter);
+  const gaining = gradeFood(peanutButter, gain);
+  assert.ok(gaining.score < general.score, `${gaining.score} vs ${general.score}`);
+  assert.ok('ABCDF'.indexOf(gaining.grade) < 'ABCDF'.indexOf(general.grade), `${general.grade} -> ${gaining.grade}`);
+  assert.equal(gaining.components.find((c) => c.id === 'energy').weight, 0.5);
+  // Sugary drinks stay bad for anyone: Coke is still an F.
+  const coke = { name: 'Coke', category: 'beverage', energyKj: 180, sugars: 10.6, saturatedFat: 0, salt: 0.03, proteins: 0 };
+  assert.equal(gradeFood(coke, gain).grade, 'F');
+});
+
+test('custom goals can mark calories as a goal to reach', () => {
+  const bulk = sanitizeGoal({ id: 'custom-bulk', name: 'Bulking', gain: true, targets: { calories: 3200 } });
+  assert.equal(bulk.gain, true);
+  assert.equal(describeGoal(bulk), 'The standard grading formula. Calories are a goal to reach. Daily targets: calories 3,200 cal.');
+  assert.equal(newGoal('gain-weight').gain, true);
+  assert.equal(sanitizeGoal({ id: 'custom-x', gain: 'yes please' }).gain, true);
+  assert.equal(sanitizeGoal({ id: 'custom-x' }).gain, false);
 });

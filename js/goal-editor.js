@@ -77,6 +77,8 @@ function draw() {
 
   const always = el('input', { type: 'checkbox', name: 'always-protein', checked: draft.alwaysCountProtein });
   always.onchange = () => { draft.alwaysCountProtein = always.checked; update(); };
+  const gain = el('input', { type: 'checkbox', name: 'gain', checked: draft.gain });
+  gain.onchange = () => { draft.gain = gain.checked; update(); };
 
   const defaults = dailyTargets({ targets: {} }, options.calorieTarget);
   const targets = el('div', { class: 'targets' }, TARGET_FIELDS.map((f) => {
@@ -111,6 +113,7 @@ function draw() {
   el('p', { class: 'hint' }, 'Slide right to make a nutrient matter more in the grade, left to make it matter less.'),
   weights,
   el('label', { class: 'check' }, always, 'Protein always counts, even in foods high in sugar, fat or sodium'),
+  el('label', { class: 'check' }, gain, 'I’m gaining weight: my calorie target is a goal to reach, not a limit'),
   el('h3', {}, 'Preview'),
   preview,
   el('h3', {}, 'My daily targets'),

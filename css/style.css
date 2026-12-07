@@ -252,6 +252,8 @@ select { font: inherit; color: var(--ink); padding: 9px 10px; border: 1.5px soli
 .meter { height: 12px; background: #edf0ee; border-radius: 6px; overflow: hidden; }
 .meter > i { display: block; height: 100%; background: var(--brand-2); border-radius: 6px; }
 .meter.over > i { background: var(--F); }
+.meter.reached > i { background: var(--A); }
+.reached-note { color: var(--A) !important; font-weight: 700; }
 .dv { grid-column: 1 / -1; list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; font-size: 0.88rem; }
 .dv li { display: grid; grid-template-columns: 7.5em 1fr auto 6.5em; gap: 8px; align-items: center; }
 .dv .bar { height: 8px; background: #edf0ee; border-radius: 4px; overflow: hidden; }

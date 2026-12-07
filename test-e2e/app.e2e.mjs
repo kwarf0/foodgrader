@@ -107,7 +107,7 @@ async function step(name, fn) {
 await page.goto(base);
 
 await step('page loads with goal chips and two empty slots', async () => {
-  assert.equal(await page.locator('.chip[data-goal]').count(), 5);
+  assert.equal(await page.locator('.chip[data-goal]').count(), 6);
   assert.equal(await page.locator('.search-form').count(), 2);
   assert.equal(await page.locator('#verdict').isHidden(), true);
 });
@@ -476,6 +476,33 @@ await step('Today: other days, the calorie target, and saving across a reload', 
   assert.equal(await page.isVisible('#view-today'), true); // the tab is in the address (#today)
   assert.equal(await page.locator('.entry').count(), 3);
   assert.match(await text('.cal-line'), /^474 of 1,500 cal$/);
+});
+
+await step('Gain weight: the calorie target is a goal to reach, never a warning', async () => {
+  // 474 cal eaten, target 1,500 (from the step above).
+  assert.match(await text('.cal-box .food-meta'), /^1,026 cal left$/);
+  await page.click('.chip[data-goal="gain-weight"]');
+  assert.match(await text('#goal-note'), /calorie target is a goal to reach/);
+  assert.equal(await text('.cal-box .food-meta'), '1,026 cal to go');
+  // Lower the target below what was eaten: dieting mode warns, gaining mode celebrates.
+  await page.click('#settings-open');
+  await page.fill('#settings-form [name=calorieTarget]', '500');
+  await page.click('#settings-form button[value=save]');
+  await page.click('[aria-label="More Apple"]'); // 474 -> 521 cal, past the 500 target
+  await page.waitForFunction(() => document.querySelector('.cal-box .food-meta')?.textContent === 'Calorie goal reached ✓');
+  assert.equal(await page.locator('.meter.over').count(), 0);
+  assert.equal(await page.locator('.meter.reached').count(), 1);
+  assert.equal(await page.locator('.week-track i.over').count(), 0);
+  await page.click('.chip[data-goal="general"]');
+  assert.equal(await text('.cal-line'), '521 of 500 cal');
+  assert.equal(await text('.cal-box .food-meta'), '21 cal over your target'); // the two numbers agree
+  assert.equal(await page.locator('.meter.over').count(), 1);
+  // Put things back for the next steps.
+  await page.click('[aria-label="Less Apple"]');
+  await page.click('#settings-open');
+  await page.fill('#settings-form [name=calorieTarget]', '1500');
+  await page.click('#settings-form button[value=save]');
+  await page.waitForFunction(() => document.querySelector('.cal-line')?.textContent.endsWith('of 1,500 cal'));
 });
 
 await step('List: add the verdict\'s winner, a plain item, check off, clear, and share', async () => {

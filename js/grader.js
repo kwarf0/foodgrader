@@ -53,6 +53,15 @@ export const CATEGORIES = ['food', 'beverage', 'water', 'fat', 'cheese', 'red_me
 
 export const GOALS = {
   general: { label: 'General health', weights: {}, note: 'The standard grading formula.' },
+  // Most diet apps assume you want to eat less. Gaining weight healthily means calorie-dense
+  // foods are fine (nuts, whole milk, peanut butter) and protein matters more.
+  'gain-weight': {
+    label: 'Gain weight',
+    weights: { energy: 0.5, proteins: 1.5 },
+    alwaysCountProtein: true,
+    gain: true,
+    note: 'Calories count half as much, protein counts 1.5× and always counts. Your calorie target is a goal to reach.',
+  },
   'low-sugar': { label: 'Cut sugar', weights: { sugars: 2 }, note: 'Sugar points count double.' },
   'low-sodium': { label: 'Cut sodium', weights: { salt: 2 }, note: 'Sodium points count double.' },
   'high-protein': {

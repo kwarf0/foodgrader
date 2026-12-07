@@ -68,8 +68,12 @@ export function renderToday(root, ctx) {
     el('button', { class: 'btn icon', type: 'button', 'aria-label': 'Next day', disabled: day >= today, onclick: () => go(shiftDay(day, 1)) }, '›'));
 
   // Summary: GPA + calories + daily values
-  const calPct = Math.min(100, (100 * totals.calories) / target);
-  const over = totals.calories > target;
+  const eaten = Math.round(totals.calories); // round once, so "474 of 1,500" and "1,026 left" add up
+  const calPct = Math.min(100, (100 * eaten) / target);
+  // Gaining weight: the calorie target is a goal to reach, never a limit to stay under.
+  const gain = Boolean(ctx.goal.gain);
+  const over = !gain && eaten > target;
+  const reached = gain && eaten >= target;
   const summary = el('section', { class: 'card day-summary', 'aria-label': 'Day summary' },
     el('div', { class: 'gpa-box' },
       chip(gpa.letter, true),
@@ -78,10 +82,12 @@ export function renderToday(root, ctx) {
         el('p', { class: 'gpa-num' }, gpa.gpa == null ? '—' : gpa.gpa.toFixed(1)),
         el('p', { class: 'food-meta' }, entries.length ? `${entries.length} food${entries.length === 1 ? '' : 's'}${gpa.ungraded ? ` (${gpa.ungraded} without a grade)` : ''}` : 'Nothing logged yet'))),
     el('div', { class: 'cal-box' },
-      el('p', { class: 'cal-line' }, el('strong', {}, fmt(totals.calories)), ` of ${fmt(target)} cal`),
-      el('div', { class: `meter ${over ? 'over' : ''}`, role: 'meter', 'aria-valuemin': '0', 'aria-valuemax': String(target), 'aria-valuenow': String(Math.round(totals.calories)), 'aria-label': 'Calories' },
+      el('p', { class: 'cal-line' }, el('strong', {}, fmt(eaten)), ` of ${fmt(target)} cal`),
+      el('div', { class: `meter ${over ? 'over' : ''} ${reached ? 'reached' : ''}`, role: 'meter', 'aria-valuemin': '0', 'aria-valuemax': String(target), 'aria-valuenow': String(Math.round(totals.calories)), 'aria-label': gain ? 'Calories, a goal to reach' : 'Calories' },
         el('i', { style: `width:${calPct}%` })),
-      el('p', { class: 'food-meta' }, over ? `${fmt(totals.calories - target)} cal over your target` : `${fmt(target - totals.calories)} cal left`)),
+      el('p', { class: `food-meta ${reached ? 'reached-note' : ''}` }, gain
+        ? (reached ? 'Calorie goal reached ✓' : `${fmt(target - eaten)} cal to go`)
+        : over ? `${fmt(eaten - target)} cal over your target` : `${fmt(target - eaten)} cal left`)),
     el('ul', { class: 'dv' }, Object.entries(DAILY_VALUES).map(([key, base]) => {
       const dv = { ...base, amount: targets[key] };
       const amount = totals[key];
@@ -137,11 +143,11 @@ export function renderToday(root, ctx) {
     },
     el('span', { class: 'week-cal' }, d.count ? fmt(d.calories) : ''),
     el('span', { class: 'week-track' },
-      el('i', { class: d.calories > target ? 'over' : '', style: `height:${(100 * d.calories) / top}%` }),
+      el('i', { class: !gain && d.calories > target ? 'over' : '', style: `height:${(100 * d.calories) / top}%` }),
       el('b', { class: 'target', style: `bottom:${(100 * target) / top}%` })),
     d.letter ? chip(d.letter) : el('span', { class: 'mini-grade none' }, '·'),
     el('span', { class: 'week-label' }, dateFromKey(d.key).toLocaleDateString('en-US', { weekday: 'short' }))))),
-    el('p', { class: 'food-meta' }, `Bars: calories (dashed line = your ${fmt(target)} target). Letters: food GPA.`));
+    el('p', { class: 'food-meta' }, `Bars: calories (dashed line = your ${fmt(target)} ${gain ? 'calorie goal' : 'target'}). Letters: food GPA.`));
 
   root.replaceChildren(
     nav,

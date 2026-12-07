@@ -23,6 +23,10 @@ day, and grades your shopping list. Three tabs:
   live-synced. Without an account everything stays on the device. Signing in moves what the
   device already has into the account; signing out removes it from the device. Each person
   can only ever read their own data (enforced and tested by `firestore.rules`).
+- **Gaining weight, too:** most diet apps assume you want to eat less. The built-in **Gain weight**
+  goal makes calories count half as much (so healthy calorie-dense foods like peanut butter aren't
+  punished: F → C) and protein count 1.5×, and turns the calorie target into a goal to reach
+  ("650 cal to go" → "Calorie goal reached ✓") instead of a limit. Custom goals can do the same.
 - **Custom goals:** besides the built-in goals, make your own (e.g. "Gym days"): choose how
   much sugar, sodium, saturated fat, calories, protein and fiber count (½× to 3×), whether
   protein always counts, and your own daily targets for the Today tab. A live preview shows how
@@ -92,8 +96,8 @@ stored only in that browser's local storage; it is never in this repository.
 | Full pipeline from raw nutrition facts | **223/224 (99.6%)** graded products match, never more than one grade off, never more generous than official |
 | US products: printed label vs. USDA's separate per-100 g listing, 142 real foods | **141/142 (99.3%)** same grade |
 | Bad data caught | 4 real entries with impossible numbers refused (the official system graded them anyway) |
-| Unit tests (thresholds, edge cases, goals, label conversion, safety) | `npm test` — 69 tests |
-| Browser end-to-end tests (demo, goals, search, both databases, errors, code injection, vandalized entries, manual entry, corrections, settings, My foods, food log, food GPA, shopping list) | `npm run e2e` — 34 checks |
+| Unit tests (thresholds, edge cases, goals, label conversion, safety) | `npm test` — 71 tests |
+| Browser end-to-end tests (demo, goals, search, both databases, errors, code injection, vandalized entries, manual entry, corrections, settings, My foods, food log, food GPA, shopping list) | `npm run e2e` — 36 checks |
 | Database security rules: own data only, no reading others', no signed-out access, data shape and size limits. Deliberately loosening the rules makes these tests fail. | `npm run test:rules` — 7 tests |
 | Accounts in a real browser: sign-up, moving guest data in, sync, reload, sign-out, two people on one phone, wrong-password errors, a second device in live sync, a change refused by out-of-date rules (kept, then retried), account deletion | `npm run e2e:accounts` — 14 checks |
 
