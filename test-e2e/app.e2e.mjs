@@ -388,6 +388,7 @@ await step('Today: "+ Today" on a compared food logs it, with a tab badge and un
   assert.match(await text('#toast'), /Added Coca-Cola Can to today/);
   assert.equal(await page.getAttribute('#tab-today', 'data-count'), '1');
   await page.click('#toast >> text=Undo');
+  assert.equal(await page.isVisible('#toast'), false, 'the message is gone after Undo');
   assert.equal(await page.getAttribute('#tab-today', 'data-count'), '');
   await page.click('#slot-a .add-today');
   await go('today');
@@ -396,6 +397,17 @@ await step('Today: "+ Today" on a compared food logs it, with a tab badge and un
   assert.match(await text('.cal-line'), /^138 of 2,000 cal$/); // the Coke can label: 138 cal
   assert.equal(await text('.gpa-box .grade'), 'F');
   assert.match(await text('.dv'), /Sugar39 \/ 50 g/);
+});
+
+await step('messages disappear by themselves after a few seconds', async () => {
+  await go('compare');
+  await page.click('#slot-a .add-today'); // a second Coke, removed again below
+  assert.equal(await page.isVisible('#toast'), true);
+  await page.waitForTimeout(5600);
+  assert.equal(await page.isVisible('#toast'), false);
+  await go('today');
+  await page.locator('[aria-label="Remove Coca-Cola Can"]').last().click();
+  assert.equal(await page.locator('.entry').count(), 1);
 });
 
 await step('Today: servings, remove and undo update the totals', async () => {
