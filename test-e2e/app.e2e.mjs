@@ -399,6 +399,21 @@ await step('Today: "+ Today" on a compared food logs it, with a tab badge and un
   assert.match(await text('.dv'), /Sugar39 \/ 50 g/);
 });
 
+await step('Today: ⓘ shows one food’s details: what you ate against today’s targets, and why its grade', async () => {
+  await page.click('[aria-label="Details for Coca-Cola Can"]');
+  await page.waitForSelector('#entry-info[open]');
+  const info = (await text('#entry-info-body')).replace(/\s+/g, ' ');
+  assert.match(info, /You had 1 × 1 Can \(12 fl oz\) = 12 fl oz/);
+  assert.match(info, /Calories138 cal7% of your 2,000 cal target/);
+  assert.match(info, /Sugar39 g78% of your 50 g limit/);
+  assert.match(info, /Sodium46 mg2% of your 2,300 mg limit/);
+  assert.match(info, /Fibernot on the label/); // missing, not a misleading 0
+  assert.match(info, /Why it’s an F for “General health”/);
+  assert.match(info, /Sugar39 gcosts \d+ points/);
+  await page.click('#entry-info >> text=Close');
+  assert.equal(await page.locator('#entry-info[open]').count(), 0);
+});
+
 await step('messages disappear by themselves after a few seconds', async () => {
   await go('compare');
   await page.click('#slot-a .add-today'); // a second Coke, removed again below

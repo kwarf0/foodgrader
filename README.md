@@ -7,7 +7,8 @@ day, and grades your shopping list. Three tabs:
 - **⚖️ Compare** — two foods side by side, a verdict with reasons and trade-offs.
 - **📅 Today** — a food log: calories against your target, FDA daily values for sugar,
   saturated fat, sodium, protein and fiber, a calorie-weighted **food GPA** for the day,
-  and a 7-day chart of calories and GPA. Change servings, undo, look back at past days.
+  and a 7-day chart of calories and GPA. Change servings, undo, look back at past days. Tap ⓘ on
+  any food for its details: what you ate against today's targets, and why it got its grade.
 - **🛒 List** — a shopping list of graded foods and plain items, a **list grade**, check
   items off in the store, clear them, share or copy the list.
 
@@ -97,7 +98,7 @@ stored only in that browser's local storage; it is never in this repository.
 | US products: printed label vs. USDA's separate per-100 g listing, 142 real foods | **141/142 (99.3%)** same grade |
 | Bad data caught | 4 real entries with impossible numbers refused (the official system graded them anyway) |
 | Unit tests (thresholds, edge cases, goals, label conversion, safety) | `npm test` — 71 tests |
-| Browser end-to-end tests (demo, goals, search, both databases, errors, code injection, vandalized entries, manual entry, corrections, settings, My foods, food log, food GPA, shopping list) | `npm run e2e` — 36 checks |
+| Browser end-to-end tests (demo, goals, search, both databases, errors, code injection, vandalized entries, manual entry, corrections, settings, My foods, food log, food GPA, shopping list) | `npm run e2e` — 37 checks |
 | Database security rules: own data only, no reading others', no signed-out access, data shape and size limits. Deliberately loosening the rules makes these tests fail. | `npm run test:rules` — 7 tests |
 | Accounts in a real browser: sign-up, moving guest data in, sync, reload, sign-out, two people on one phone, wrong-password errors, a second device in live sync, a change refused by out-of-date rules (kept, then retried), account deletion | `npm run e2e:accounts` — 14 checks |
 

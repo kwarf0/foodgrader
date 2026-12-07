@@ -8,6 +8,7 @@ import { isBarcode, foodFromBarcode, localMatches, searchOnline, foodFromResult,
 import { makeEntry, makeListItem, dayKey, pruneLog } from './tracker.js';
 import { initPicker, openPicker } from './picker.js';
 import { renderToday, recentFoods, logEntry } from './views/today.js';
+import { setupEntryInfo } from './views/entry-info.js';
 import { renderList, addListItem } from './views/list.js';
 import { setupAccount } from './account-ui.js';
 import { resolveGoal, sanitizeGoals, newGoal, dailyTargets, weightLabel, MAX_CUSTOM_GOALS } from './goals.js';
@@ -549,6 +550,7 @@ function setupSettings() {
 store.log = pruneLog(store.log); // keep 90 days
 initPicker({ openManual, scan, goal: () => activeGoal() });
 setupGoalEditor();
+setupEntryInfo();
 setupTabs();
 setupManual();
 setupSettings();

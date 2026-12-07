@@ -1,6 +1,7 @@
 // Today: what you ate, calories against your target, daily values, and your food GPA.
 
 import { el } from '../dom.js';
+import { openEntryInfo } from './entry-info.js';
 import { gradeFood } from '../grader.js';
 import { store } from '../storage.js';
 import {
@@ -115,6 +116,10 @@ export function renderToday(root, ctx) {
           el('p', { class: 'entry-name' }, entry.name),
           el('p', { class: 'food-meta' }, `${fmt(entry.servings, 2)} × ${entry.servingLabel} · ${fmt(n.calories)} cal`)),
         el('div', { class: 'row-controls' },
+        el('button', {
+          class: 'btn icon info-btn', type: 'button', 'aria-label': `Details for ${entry.name}`,
+          onclick: () => openEntryInfo(entry, ctx),
+        }, 'ⓘ'),
         el('div', { class: 'stepper small' },
           el('button', { class: 'btn', type: 'button', 'aria-label': `Less ${entry.name}`, onclick: () => change(entry.servings - 0.5) }, '−'),
           el('button', { class: 'btn', type: 'button', 'aria-label': `More ${entry.name}`, onclick: () => change(entry.servings + 0.5) }, '+')),

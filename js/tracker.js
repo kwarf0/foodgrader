@@ -83,6 +83,7 @@ export function entryNutrients(entry) {
   const kcal100 = f.energyKcal ?? (f.energyKj == null ? null : f.energyKj / 4.184);
   return {
     calories: scale(kcal100),
+    fat: scale(f.fat),
     sugars: scale(f.sugars),
     saturatedFat: scale(f.saturatedFat ?? f.fat), // a missing value counts as all the fat (as the grader does)
     sodiumMg: scale(f.salt == null ? null : f.salt * 400),
